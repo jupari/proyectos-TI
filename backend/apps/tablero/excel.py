@@ -171,3 +171,74 @@ def excel_de_tareas(tareas):
     salida = io.BytesIO()
     libro.save(salida)
     return salida.getvalue()
+
+
+def excel_de_proyeccion(datos):
+    """`.xlsx` de la proyección semanal (`apps.tablero.proyeccion.proyeccion_recursos`):
+    una fila por proyecto con su subtotal y debajo una por recurso, con las horas de cada
+    semana y un total por fila y general."""
+    import datetime
+
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = "Proyección"
+    etiqueta = "ejecutadas (aprobadas)" if datos["ver"] == "ejecutado" else "planeadas"
+    hoja.cell(row=1, column=1, value=f"Horas {etiqueta} por semana").font = Font(
+        bold=True, size=14
+    )
+    semanas = datos["semanas"]
+    titulos = ["Proyecto", "Recurso", "Rol"]
+    for semana in semanas:
+        inicio = datetime.date.fromisoformat(semana["inicio"])
+        titulos.append(inicio.strftime("%d/%m/%Y"))
+    titulos.append("Total")
+    _encabezar(hoja, 3, titulos)
+    hoja.row_dimensions[3].height = 28
+    hoja.column_dimensions["A"].width = 42
+    hoja.column_dimensions["B"].width = 28
+    hoja.column_dimensions["C"].width = 24
+    for columna in range(4, 4 + len(semanas) + 1):
+        hoja.column_dimensions[get_column_letter(columna)].width = 11
+
+    relleno = PatternFill("solid", fgColor="E6F4F1")
+    primera_semana = 4
+    columna_total = primera_semana + len(semanas)
+    fila = 4
+
+    def escribir(fila, valores, negrita=False, rellenar=False):
+        for columna, valor in enumerate(valores, start=1):
+            celda = hoja.cell(row=fila, column=columna, value=valor)
+            if columna >= primera_semana:
+                celda.number_format = FORMATO_HORAS
+            if negrita:
+                celda.font = Font(bold=True)
+            if rellenar:
+                celda.fill = relleno
+        letra_ini = get_column_letter(primera_semana)
+        letra_fin = get_column_letter(columna_total - 1)
+        total = hoja.cell(
+            row=fila, column=columna_total, value=f"=SUM({letra_ini}{fila}:{letra_fin}{fila})"
+        )
+        total.number_format = FORMATO_HORAS
+        total.font = Font(bold=True)
+        if rellenar:
+            total.fill = relleno
+
+    for proyecto in datos["proyectos"]:
+        escribir(
+            fila,
+            [f"{proyecto['codigo']} — {proyecto['nombre']}", "", "", *proyecto["horas"]],
+            negrita=True,
+            rellenar=True,
+        )
+        fila += 1
+        for recurso in proyecto["recursos"]:
+            escribir(fila, ["", recurso["nombre"], recurso["rol"], *recurso["horas"]])
+            fila += 1
+
+    escribir(fila + 1, ["Total general", "", "", *datos["totales"]["horas"]], negrita=True)
+    hoja.freeze_panes = hoja.cell(row=4, column=primera_semana)
+
+    salida = io.BytesIO()
+    libro.save(salida)
+    return salida.getvalue()

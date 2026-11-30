@@ -6,8 +6,10 @@ import { environment } from '../../../../environments/environment';
 import {
   BurndownSprint,
   EjecucionMensualTablero,
+  FiltrosProyeccion,
   FiltrosTablero,
   MiTrabajo,
+  ProyeccionRecursos,
   PlanCostosProyecto,
   RecursosTablero,
   ResumenGlobalTablero,
@@ -92,6 +94,27 @@ export class TableroService {
     if (filtros.responsable) params = params.set('responsable', filtros.responsable);
     if (filtros.estado) params = params.set('estado', filtros.estado);
     return this.http.get(`${this.base}/mi-trabajo/exportar/`, { params, responseType: 'blob' });
+  }
+
+  private parametrosProyeccion(filtros: FiltrosProyeccion): HttpParams {
+    let params = new HttpParams().set('semanas', filtros.semanas).set('ver', filtros.ver);
+    if (filtros.desde) params = params.set('desde', filtros.desde);
+    if (filtros.estado) params = params.set('estado', filtros.estado);
+    if (filtros.mis_proyectos) params = params.set('mis_proyectos', true);
+    return params;
+  }
+
+  proyeccion(filtros: FiltrosProyeccion): Observable<ProyeccionRecursos> {
+    return this.http.get<ProyeccionRecursos>(`${this.base}/proyeccion/`, {
+      params: this.parametrosProyeccion(filtros),
+    });
+  }
+
+  exportarProyeccion(filtros: FiltrosProyeccion): Observable<Blob> {
+    return this.http.get(`${this.base}/proyeccion/exportar/`, {
+      params: this.parametrosProyeccion(filtros),
+      responseType: 'blob',
+    });
   }
 
   recursos(filtros?: FiltrosTablero): Observable<RecursosTablero> {

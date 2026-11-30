@@ -13,6 +13,7 @@ export interface ItemMenu {
 export const ITEMS_MENU: ItemMenu[] = [
   { etiqueta: 'Tablero', icono: '📊', ruta: '/tablero' },
   { etiqueta: 'Mi trabajo', icono: '🧑‍💻', ruta: '/mi-trabajo' },
+  { etiqueta: 'Proyección', icono: '🗓️', ruta: '/tablero/proyeccion' },
   { etiqueta: 'Proyectos', icono: '📁', ruta: '/proyectos' },
   { etiqueta: 'Tareas', icono: '✅', ruta: '/tareas' },
   {

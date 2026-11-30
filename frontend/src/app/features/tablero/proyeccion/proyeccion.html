@@ -1,0 +1,144 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h1 class="text-2xl font-bold text-neutro-900">Proyección de recursos</h1>
+      <p class="mt-1 text-sm text-neutro-500">
+        Las horas de cada persona en cada proyecto, por semana y desde la fecha que elija.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <app-boton variante="secundario" tamano="sm" routerLink="/tablero">« Volver al tablero</app-boton>
+      <app-boton variante="secundario" tamano="sm" [cargando]="exportando()" (clic)="exportar()">
+        Exportar a Excel
+      </app-boton>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 items-end gap-4 rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta sm:grid-cols-2 lg:grid-cols-5">
+    <app-datepicker
+      etiqueta="Desde"
+      [ngModel]="desde()"
+      (ngModelChange)="desde.set($event); cargar()"
+    />
+    <app-select
+      etiqueta="Horizonte"
+      [opciones]="opcionesSemanas"
+      [ngModel]="'' + semanas()"
+      (ngModelChange)="cambiarSemanas($event)"
+    />
+    <app-select
+      etiqueta="Ver"
+      [opciones]="opcionesVer"
+      [ngModel]="ver()"
+      (ngModelChange)="ver.set($event); cargar()"
+    />
+    <app-select
+      etiqueta="Estado del proyecto"
+      placeholder="Todos"
+      [opciones]="opcionesEstado"
+      [limpiable]="true"
+      [ngModel]="estado()"
+      (ngModelChange)="estado.set($event); cargar()"
+    />
+    <app-switch
+      etiqueta="Solo mis proyectos"
+      [ngModel]="soloMios()"
+      (ngModelChange)="soloMios.set($event); cargar()"
+    />
+  </div>
+
+  @if (cargando()) {
+    <div class="h-64 animate-pulse rounded-panel bg-neutro-100"></div>
+  } @else if (error()) {
+    <p class="rounded-panel border border-peligro/30 bg-peligro/5 p-4 text-sm text-peligro">
+      No se pudo cargar la proyección.
+    </p>
+  } @else if (datos(); as d) {
+    @if (d.proyectos.length === 0) {
+      <app-estado-vacio
+        [mensaje]="
+          d.ver === 'ejecutado'
+            ? 'No hay horas aprobadas en estas semanas.'
+            : 'Ningún proyecto tiene recursos asignados en estas semanas.'
+        "
+      />
+    } @else {
+      <div class="overflow-x-auto rounded-panel border border-neutro-200 bg-surface shadow-tarjeta">
+        <table class="min-w-full border-collapse text-sm">
+          <thead>
+            <tr class="bg-primario-50 text-left text-xs uppercase tracking-wide text-primario-800">
+              <th class="sticky left-0 z-10 min-w-64 bg-primario-50 px-3 py-2.5 font-semibold">
+                Proyecto / recurso
+              </th>
+              @for (etiqueta of etiquetasSemana(); track $index) {
+                <th class="min-w-16 px-2 py-2.5 text-right font-semibold">{{ etiqueta }}</th>
+              }
+              <th class="min-w-20 px-3 py-2.5 text-right font-semibold">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of d.proyectos; track p.id) {
+              <tr class="border-t border-neutro-200 bg-neutro-50 font-semibold text-neutro-900">
+                <td class="sticky left-0 z-10 bg-neutro-50 px-3 py-2">
+                  <button
+                    type="button"
+                    class="flex items-center gap-2 text-left"
+                    [attr.aria-expanded]="estaAbierto(p.id)"
+                    (click)="alternar(p.id)"
+                  >
+                    <span aria-hidden="true">{{ estaAbierto(p.id) ? '▾' : '▸' }}</span>
+                    <span>{{ p.codigo }} — {{ p.nombre }}</span>
+                  </button>
+                </td>
+                @for (h of p.horas; track $index) {
+                  <td class="px-2 py-2 text-right tabular-nums">{{ horas(h) }}</td>
+                }
+                <td class="px-3 py-2 text-right tabular-nums">{{ horas(p.total) }}</td>
+              </tr>
+              @if (estaAbierto(p.id)) {
+                @for (r of p.recursos; track r.id) {
+                  <tr class="border-t border-neutro-100 hover:bg-primario-50/40">
+                    <td class="sticky left-0 z-10 bg-surface px-3 py-1.5 pl-9">
+                      <span class="text-neutro-800">{{ r.nombre }}</span>
+                      @if (r.rol) {
+                        <span class="block text-xs text-neutro-500">{{ r.rol }}</span>
+                      }
+                    </td>
+                    @for (h of r.horas; track $index) {
+                      <td
+                        class="px-2 py-1.5 text-right tabular-nums"
+                        [class]="h > 0 ? 'bg-primario-50 text-primario-800' : 'text-neutro-300'"
+                      >
+                        {{ horas(h) }}
+                      </td>
+                    }
+                    <td class="px-3 py-1.5 text-right font-medium tabular-nums text-neutro-800">
+                      {{ horas(r.total) }}
+                    </td>
+                  </tr>
+                }
+              }
+            }
+          </tbody>
+          <tfoot>
+            <tr class="border-t-2 border-neutro-300 bg-surface font-semibold text-neutro-900">
+              <td class="sticky left-0 z-10 bg-surface px-3 py-2.5">Total general (horas)</td>
+              @for (h of d.totales.horas; track $index) {
+                <td class="px-2 py-2.5 text-right tabular-nums">{{ horas(h) }}</td>
+              }
+              <td class="px-3 py-2.5 text-right tabular-nums">{{ horas(d.totales.total) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="text-xs text-neutro-500">
+        @if (d.ver === 'planeado') {
+          Las horas de cada asignación se reparten por días calendario entre sus fechas.
+        } @else {
+          Se cuentan las horas aprobadas en la semana en que empieza su periodo.
+        }
+        Cada semana va de la fecha indicada a seis días después.
+      </p>
+    }
+  }
+</div>

@@ -7,6 +7,8 @@ from .views import (
     MiTrabajoExportarView,
     MiTrabajoView,
     PlanCostosProyectoView,
+    ProyeccionRecursosExportarView,
+    ProyeccionRecursosView,
     RecursosOcupacionView,
     ResumenGlobalView,
     SprintsProyectoView,
@@ -40,6 +42,12 @@ urlpatterns = [
         MiTrabajoExportarView.as_view(),
         name="tablero-mi-trabajo-exportar",
     ),
+    path(
+        "tablero/proyeccion/exportar/",
+        ProyeccionRecursosExportarView.as_view(),
+        name="tablero-proyeccion-exportar",
+    ),
+    path("tablero/proyeccion/", ProyeccionRecursosView.as_view(), name="tablero-proyeccion"),
     path("tablero/sprints/", SprintsProyectoView.as_view(), name="tablero-sprints"),
     path(
         "tablero/sprints/<uuid:pk>/burndown/",

@@ -232,3 +232,38 @@ export interface MiTrabajo {
   resumen: { total: number; vencidas: number; bloqueadas: number; horas_pendientes: number };
   tareas: TareaMiTrabajo[];
 }
+
+export interface RecursoProyeccion {
+  id: string;
+  nombre: string;
+  rol: string;
+  horas: number[];
+  total: number;
+}
+
+export interface ProyectoProyeccion {
+  id: string;
+  codigo: string;
+  nombre: string;
+  estado: string;
+  recursos: RecursoProyeccion[];
+  horas: number[];
+  total: number;
+}
+
+/** `GET /tablero/proyeccion/`: horas por proyecto y recurso en bloques de 7 días desde una fecha. */
+export interface ProyeccionRecursos {
+  ver: 'planeado' | 'ejecutado';
+  desde: string;
+  semanas: { inicio: string; fin: string }[];
+  proyectos: ProyectoProyeccion[];
+  totales: { horas: number[]; total: number };
+}
+
+export interface FiltrosProyeccion {
+  desde: string | null;
+  semanas: number;
+  ver: 'planeado' | 'ejecutado';
+  estado: string | null;
+  mis_proyectos: boolean;
+}

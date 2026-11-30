@@ -15,6 +15,10 @@ export const tableroRoutes: Routes = [
       import('./proyectos-periodo/proyectos-periodo').then((m) => m.ProyectosPeriodoTablero),
   },
   {
+    path: 'proyeccion',
+    loadComponent: () => import('./proyeccion/proyeccion').then((m) => m.ProyeccionTablero),
+  },
+  {
     path: 'plan-costos',
     loadComponent: () => import('./plan-costos/plan-costos').then((m) => m.PlanCostosTablero),
   },

@@ -17,6 +17,7 @@ const ETIQUETAS_SEGMENTO: Record<string, string> = {
   aprobaciones: 'Aprobaciones',
   'proyectos-por-periodo': 'Proyectos por periodo',
   'mi-trabajo': 'Mi trabajo',
+  proyeccion: 'Proyección de recursos',
   seguimientos: 'Seguimientos',
   recursos: 'Recursos',
   asignaciones: 'Asignaciones',

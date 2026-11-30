@@ -17,8 +17,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .cache import desde_cache_o_calcular
-from .excel import excel_de_tareas
+from .excel import excel_de_proyeccion, excel_de_tareas
 from .filters import proyectos_del_tablero
+from .proyeccion import MAX_SEMANAS, VISTAS, proyeccion_recursos
 from .services import (
     ejecucion_mensual,
     ocupacion_recursos,
@@ -588,4 +589,68 @@ class MiTrabajoExportarView(APIView):
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
         respuesta["Content-Disposition"] = 'attachment; filename="horas-por-tarea.xlsx"'
+        return respuesta
+
+
+def _parametros_proyeccion(request):
+    """`desde` (por defecto el lunes de esta semana), `semanas` (1 a 52, por defecto 12)
+    y `ver` (`planeado` o `ejecutado`)."""
+    texto = request.query_params.get("desde")
+    desde = _fecha(texto, "desde") if texto else None
+    if desde is None:
+        hoy = datetime.date.today()
+        desde = hoy - datetime.timedelta(days=hoy.weekday())
+    try:
+        semanas = int(request.query_params.get("semanas") or 12)
+    except ValueError as exc:
+        raise ValidationError({"semanas": ["Debe ser un número entero."]}) from exc
+    if not 1 <= semanas <= MAX_SEMANAS:
+        raise ValidationError({"semanas": [f"Debe estar entre 1 y {MAX_SEMANAS}."]})
+    ver = request.query_params.get("ver") or "planeado"
+    if ver not in VISTAS:
+        raise ValidationError({"ver": ["Use «planeado» o «ejecutado»."]})
+    return desde, semanas, ver
+
+
+PARAMETROS_PROYECCION = [
+    *PARAMETROS_FILTRO_PROYECTO,
+    OpenApiParameter("desde", str, required=False, description="Primer día; por defecto el lunes."),
+    OpenApiParameter("semanas", int, required=False, description="De 1 a 52; por defecto 12."),
+    OpenApiParameter("ver", str, required=False, enum=list(VISTAS)),
+]
+
+
+class ProyeccionRecursosView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="Proyección semanal de los proyectos y sus recursos",
+        description="Horas por proyecto y recurso en bloques de 7 días desde una fecha, "
+        "planeadas (asignaciones) o ejecutadas (aprobadas). Respeta el alcance por rol.",
+        parameters=PARAMETROS_PROYECCION,
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request):
+        desde, semanas, ver = _parametros_proyeccion(request)
+        return Response(
+            proyeccion_recursos(proyectos_del_tablero(request), desde, semanas, ver)
+        )
+
+
+class ProyeccionRecursosExportarView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="Exporta a Excel la proyección semanal de proyectos y recursos",
+        parameters=PARAMETROS_PROYECCION,
+        responses={(200, "application/octet-stream"): bytes},
+    )
+    def get(self, request):
+        desde, semanas, ver = _parametros_proyeccion(request)
+        datos = proyeccion_recursos(proyectos_del_tablero(request), desde, semanas, ver)
+        respuesta = HttpResponse(
+            excel_de_proyeccion(datos),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        respuesta["Content-Disposition"] = 'attachment; filename="proyeccion-recursos.xlsx"'
         return respuesta
