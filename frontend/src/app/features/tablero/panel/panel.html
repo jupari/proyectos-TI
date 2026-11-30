@@ -204,13 +204,16 @@
     </div>
   } @else {
     <ng-template #colGerente let-fila>{{ fila.gerente ?? '—' }}</ng-template>
+    <ng-template #colEstado let-fila>
+      <app-badge [valor]="fila.estado" [etiqueta]="etiquetaEstado(fila.estado)" />
+    </ng-template>
     <ng-template #colAvance let-fila>
       <app-progreso [valor]="numero(fila.resumen_ejecucion.avance)" class="block w-28" />
     </ng-template>
     <ng-template #colPctHoras let-fila>{{ fila.resumen_ejecucion.pct_horas | porcentaje }}</ng-template>
     <ng-template #colPctDinero let-fila>{{ fila.resumen_ejecucion.pct_dinero | porcentaje }}</ng-template>
-    <ng-template #colSpi let-fila>{{ fila.resumen_ejecucion.spi ?? '—' }}</ng-template>
-    <ng-template #colCpi let-fila>{{ fila.resumen_ejecucion.cpi ?? '—' }}</ng-template>
+    <ng-template #colSpi let-fila>{{ indice(fila.resumen_ejecucion.spi) }}</ng-template>
+    <ng-template #colCpi let-fila>{{ indice(fila.resumen_ejecucion.cpi) }}</ng-template>
     <ng-template #colDesviacion let-fila>
       <span [class.text-peligro]="fila.resumen_ejecucion.desviacion_presupuestal > 0">
         {{ fila.resumen_ejecucion.desviacion_presupuestal | moneda }}
@@ -231,7 +234,7 @@
           columnas[0],
           columnas[1],
           { clave: 'gerente', titulo: 'Gerente', plantilla: colGerente },
-          columnas[3],
+          { clave: 'estado', titulo: 'Estado', plantilla: colEstado },
           { clave: 'avance', titulo: 'Avance', plantilla: colAvance },
           { clave: 'pct_horas', titulo: '% horas', alinear: 'derecha', ordenable: true, plantilla: colPctHoras },
           { clave: 'pct_dinero', titulo: '% dinero', alinear: 'derecha', ordenable: true, plantilla: colPctDinero },

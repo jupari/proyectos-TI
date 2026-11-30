@@ -5,6 +5,7 @@ import { ChartData, ChartOptions, ScriptableContext } from 'chart.js';
 import { colorTema } from '../../../shared/ui/grafico/colores-tema';
 
 import {
+  EstadoProyecto,
   ETIQUETAS_ESTADO_PROYECTO,
   FilaTableroProyecto,
   FiltrosTablero,
@@ -14,6 +15,7 @@ import {
 } from '../../../core/models';
 import { ToastService } from '../../../core/ui/toast.service';
 import { HorasPipe, MonedaPipe, PorcentajePipe } from '../../../shared/pipes';
+import { Badge } from '../../../shared/ui/badge/badge';
 import { Boton } from '../../../shared/ui/boton/boton';
 import { Card } from '../../../shared/ui/card/card';
 import { EstadoVacio } from '../../../shared/ui/estado-vacio/estado-vacio';
@@ -44,6 +46,7 @@ const PELIGRO = '#dc2626';
   imports: [
     FormsModule,
     RouterLink,
+    Badge,
     Boton,
     Card,
     EstadoVacio,
@@ -456,6 +459,17 @@ export class PanelTablero {
 
   protected esValorSemaforo(valor: string): ValorSemaforo {
     return valor as ValorSemaforo;
+  }
+
+  protected etiquetaEstado(estado: string): string {
+    return ETIQUETAS_ESTADO_PROYECTO[estado as EstadoProyecto] ?? estado;
+  }
+
+  /** SPI y CPI son razones: con dos decimales, como se leen en un tablero. */
+  protected indice(valor: number | null): string {
+    return valor === null || valor === undefined
+      ? '—'
+      : valor.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   protected numero(valor: string): number {
