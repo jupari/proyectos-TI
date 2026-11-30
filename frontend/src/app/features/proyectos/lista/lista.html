@@ -1,9 +1,31 @@
 <div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h1 class="text-2xl font-bold text-neutro-900">Proyectos</h1>
-    @if (puedeCrear()) {
-      <app-boton routerLink="/proyectos/nuevo">+ Nuevo proyecto</app-boton>
-    }
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="inline-flex rounded-lg border border-neutro-200 bg-surface p-0.5" role="group" aria-label="Vista">
+        <button
+          type="button"
+          class="rounded-lg px-3 py-1.5 text-sm font-medium"
+          [class]="esTablero() ? 'text-neutro-600 hover:text-neutro-900' : 'bg-primario-600 text-white'"
+          [attr.aria-pressed]="!esTablero()"
+          (click)="cambiarVista('tabla')"
+        >
+          Tabla
+        </button>
+        <button
+          type="button"
+          class="rounded-lg px-3 py-1.5 text-sm font-medium"
+          [class]="esTablero() ? 'bg-primario-600 text-white' : 'text-neutro-600 hover:text-neutro-900'"
+          [attr.aria-pressed]="esTablero()"
+          (click)="cambiarVista('tablero')"
+        >
+          Tablero
+        </button>
+      </div>
+      @if (puedeCrear()) {
+        <app-boton routerLink="/proyectos/nuevo">+ Nuevo proyecto</app-boton>
+      }
+    </div>
   </div>
 
   <div class="grid grid-cols-1 gap-3 rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta sm:grid-cols-2 lg:grid-cols-4">
@@ -91,29 +113,89 @@
     </a>
   </ng-template>
 
-  <app-tabla
-    [columnas]="[
-      columnas[0],
-      columnas[1],
-      columnas[2],
-      columnas[3],
-      { clave: 'estado', titulo: 'Estado', plantilla: colEstado },
-      { clave: 'prioridad', titulo: 'Prioridad', plantilla: colPrioridad },
-      { clave: 'fecha_inicio_plan', titulo: 'Inicio', ordenable: true, plantilla: colInicio },
-      { clave: 'fecha_fin_plan', titulo: 'Fin', ordenable: true, plantilla: colFin },
-      { clave: 'avance', titulo: 'Avance', plantilla: colAvance },
-      { clave: 'pct_horas', titulo: '% horas', alinear: 'derecha', plantilla: colPctHoras },
-      { clave: 'pct_dinero', titulo: '% dinero', alinear: 'derecha', plantilla: colPctDinero },
-      { clave: 'semaforo', titulo: 'Semáforo', alinear: 'centro', plantilla: colSemaforo },
-      { clave: 'acciones', titulo: '', alinear: 'derecha', plantilla: colAcciones }
-    ]"
-    [filas]="respuesta()?.results ?? []"
-    [cargando]="cargando()"
-    [respuesta]="respuesta()"
-    [paginaActual]="paginaActual()"
-    [ordenActual]="ordenActual()"
-    mensajeVacio="No hay proyectos que coincidan con los filtros."
-    (cambioOrden)="alCambiarOrden($event)"
-    (cambioPagina)="alCambiarPagina($event)"
-  />
+  @if (esTablero()) {
+    @if (cargando()) {
+      <div class="h-64 animate-pulse rounded-panel bg-neutro-100"></div>
+    } @else {
+      @if (hayMasQueElTablero()) {
+        <p class="rounded-panel border border-alerta/30 bg-alerta/5 p-3 text-sm text-neutro-700">
+          Hay más proyectos de los que caben en el tablero; filtre para ver el resto.
+        </p>
+      }
+      <div class="flex gap-4 overflow-x-auto pb-3">
+        @for (columna of columnasTablero(); track columna.estado) {
+          <section class="flex w-72 shrink-0 flex-col gap-3 rounded-panel bg-neutro-50 p-3" [attr.aria-label]="columna.etiqueta">
+            <header class="flex items-center justify-between px-1">
+              <h2 class="text-sm font-semibold text-neutro-800">{{ columna.etiqueta }}</h2>
+              <span class="rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-neutro-600">
+                {{ columna.proyectos.length }}
+              </span>
+            </header>
+            @for (p of columna.proyectos; track p.id) {
+              <a
+                [routerLink]="['/proyectos', p.id]"
+                class="flex flex-col gap-2 rounded-panel border border-neutro-200 bg-surface p-3 shadow-tarjeta transition hover:border-primario-300 hover:shadow-md"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-xs font-medium text-primario-700">{{ p.codigo }}</span>
+                  <app-semaforo [valor]="esValorSemaforo(p.semaforo)" [mostrarTexto]="false" />
+                </div>
+                <p class="text-sm font-semibold leading-snug text-neutro-900">{{ p.nombre }}</p>
+                <app-progreso [valor]="numero(p.avance_reportado)" />
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <app-badge [valor]="p.prioridad" />
+                  @if (p.estado === 'PRODUCCION_SOPORTE') {
+                    @if (p.en_produccion) {
+                      <span class="rounded-full bg-primario-50 px-2 py-0.5 text-xs text-primario-800">Producción</span>
+                    }
+                    @if (p.en_soporte) {
+                      <span class="rounded-full bg-primario-50 px-2 py-0.5 text-xs text-primario-800">Soporte</span>
+                    }
+                  }
+                </div>
+                <dl class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-xs text-neutro-500">
+                  <dt>Gerente</dt>
+                  <dd class="truncate text-right text-neutro-700">{{ p.gerente_nombre }}</dd>
+                  <dt>Fin plan</dt>
+                  <dd class="text-right text-neutro-700">{{ p.fecha_fin_plan | fechaCorta }}</dd>
+                  <dt>% horas</dt>
+                  <dd class="text-right text-neutro-700">{{ p.resumen_ejecucion.pct_horas | porcentaje }}</dd>
+                  <dt>% dinero</dt>
+                  <dd class="text-right text-neutro-700">{{ p.resumen_ejecucion.pct_dinero | porcentaje }}</dd>
+                </dl>
+              </a>
+            } @empty {
+              <p class="px-1 py-6 text-center text-xs text-neutro-400">Sin proyectos</p>
+            }
+          </section>
+        }
+      </div>
+    }
+  } @else {
+    <app-tabla
+      [columnas]="[
+        columnas[0],
+        columnas[1],
+        columnas[2],
+        columnas[3],
+        { clave: 'estado', titulo: 'Estado', plantilla: colEstado },
+        { clave: 'prioridad', titulo: 'Prioridad', plantilla: colPrioridad },
+        { clave: 'fecha_inicio_plan', titulo: 'Inicio', ordenable: true, plantilla: colInicio },
+        { clave: 'fecha_fin_plan', titulo: 'Fin', ordenable: true, plantilla: colFin },
+        { clave: 'avance', titulo: 'Avance', plantilla: colAvance },
+        { clave: 'pct_horas', titulo: '% horas', alinear: 'derecha', plantilla: colPctHoras },
+        { clave: 'pct_dinero', titulo: '% dinero', alinear: 'derecha', plantilla: colPctDinero },
+        { clave: 'semaforo', titulo: 'Semáforo', alinear: 'centro', plantilla: colSemaforo },
+        { clave: 'acciones', titulo: '', alinear: 'derecha', plantilla: colAcciones }
+      ]"
+      [filas]="respuesta()?.results ?? []"
+      [cargando]="cargando()"
+      [respuesta]="respuesta()"
+      [paginaActual]="paginaActual()"
+      [ordenActual]="ordenActual()"
+      mensajeVacio="No hay proyectos que coincidan con los filtros."
+      (cambioOrden)="alCambiarOrden($event)"
+      (cambioPagina)="alCambiarPagina($event)"
+    />
+}
 </div>
