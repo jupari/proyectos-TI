@@ -65,6 +65,14 @@ class Proyecto(ModeloBase):
         max_digits=5, decimal_places=2, null=True, blank=True, editable=False
     )
     avance_desde_tareas = models.BooleanField(default=False)
+    # El producto que deja el proyecto (fase 16); un producto puede tener varios proyectos.
+    producto = models.ForeignKey(
+        "productos.Producto",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="proyectos",
+    )
     semaforo = models.CharField(
         max_length=10, choices=Semaforo.choices, default=Semaforo.VERDE, editable=False
     )

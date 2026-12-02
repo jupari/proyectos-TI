@@ -147,6 +147,8 @@ class ProyectoListaSerializer(serializers.ModelSerializer):
     portafolio_nombre = serializers.SerializerMethodField()
     gerente_nombre = serializers.CharField(source="gerente.nombre_completo", read_only=True)
     resumen_ejecucion = serializers.SerializerMethodField()
+    producto_codigo = serializers.CharField(source="producto.codigo", read_only=True, default=None)
+    producto_nombre = serializers.CharField(source="producto.nombre", read_only=True, default=None)
 
     class Meta:
         model = Proyecto
@@ -154,6 +156,9 @@ class ProyectoListaSerializer(serializers.ModelSerializer):
             "id",
             "codigo",
             "nombre",
+            "producto",
+            "producto_codigo",
+            "producto_nombre",
             "area_solicitante",
             "area_nombre",
             "portafolio",
@@ -229,6 +234,7 @@ class ProyectoEscrituraSerializer(serializers.ModelSerializer):
             "objetivo",
             "portafolio",
             "area_solicitante",
+            "producto",
             "gerente",
             "lider_tecnico",
             "prioridad",

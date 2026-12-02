@@ -152,3 +152,35 @@ class EstadoSeguimiento(models.TextChoices):
 
     BORRADOR = "BORRADOR", "Borrador"
     PUBLICADO = "PUBLICADO", "Publicado"
+
+
+class TipoProducto(models.TextChoices):
+    APLICACION_WEB = "APLICACION_WEB", "Aplicación web"
+    API = "API", "API o servicio"
+    MOVIL = "MOVIL", "Aplicación móvil"
+    INTEGRACION = "INTEGRACION", "Integración"
+    DATOS = "DATOS", "Datos o analítica"
+    INFRAESTRUCTURA = "INFRAESTRUCTURA", "Infraestructura"
+    OTRO = "OTRO", "Otro"
+
+
+class CicloVidaProducto(models.TextChoices):
+    """Vocabulario del catálogo de software de Backstage (`lifecycle`)."""
+
+    EN_DESARROLLO = "EN_DESARROLLO", "En desarrollo"
+    PRODUCCION = "PRODUCCION", "En producción"
+    SOPORTE = "SOPORTE", "En soporte"
+    DEPRECADO = "DEPRECADO", "Deprecado"
+    RETIRADO = "RETIRADO", "Retirado"
+
+
+class CriticidadProducto(models.TextChoices):
+    ALTA = "ALTA", "Alta"
+    MEDIA = "MEDIA", "Media"
+    BAJA = "BAJA", "Baja"
+
+
+class EstadoProductoCliente(models.TextChoices):
+    ACTIVO = "ACTIVO", "Activo"
+    SUSPENDIDO = "SUSPENDIDO", "Suspendido"
+    FINALIZADO = "FINALIZADO", "Finalizado"

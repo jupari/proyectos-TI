@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.catalogos",
     "apps.recursos",
     "apps.proyectos",
+    "apps.productos",
     "apps.tareas",
     "apps.ejecucion",
     "apps.seguimiento",

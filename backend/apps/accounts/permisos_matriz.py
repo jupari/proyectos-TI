@@ -14,6 +14,7 @@ MODELOS_POR_RECURSO = {
     "usuarios_roles": ["accounts.Usuario", "accounts.RolMeta"],
     "catalogos": ["catalogos.Area", "catalogos.Portafolio", "catalogos.PerfilRecurso"],
     "proyectos": ["proyectos.Proyecto"],
+    "productos": ["productos.Producto", "productos.Cliente", "productos.ProductoCliente"],
     "fases_hitos_rubros": [
         "proyectos.FaseProyecto",
         "proyectos.Hito",
@@ -34,6 +35,7 @@ MATRIZ_PERMISOS = {
     "usuarios_roles": {"ADMIN": "LCEB", "PMO": "L", "LIDER": "", "RECURSO": "", "CONSULTA": ""},
     "catalogos": {"ADMIN": "LCEB", "PMO": "LCE", "LIDER": "L", "RECURSO": "L", "CONSULTA": "L"},
     "proyectos": {"ADMIN": "LCEB", "PMO": "LCE", "LIDER": "LE", "RECURSO": "L", "CONSULTA": "L"},
+    "productos": {"ADMIN": "LCEB", "PMO": "LCE", "LIDER": "L", "RECURSO": "L", "CONSULTA": "L"},
     "fases_hitos_rubros": {
         "ADMIN": "LCEB",
         "PMO": "LCE",

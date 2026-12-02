@@ -2,7 +2,7 @@ from django.db import transaction
 from django.db.models import F
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.core.choices import EstadoAprobacion
@@ -58,7 +58,7 @@ class ProyectoViewSet(MixinAlcancePorRol, ViewSetBase):
 
     def get_queryset(self):
         queryset = Proyecto.objects.select_related(
-            "area_solicitante", "portafolio", "gerente", "lider_tecnico"
+            "area_solicitante", "portafolio", "gerente", "lider_tecnico", "producto"
         )
         if self.request.query_params.get("activo") != "false":
             queryset = queryset.filter(activo=True)
@@ -95,6 +95,22 @@ class ProyectoViewSet(MixinAlcancePorRol, ViewSetBase):
         },
         responses=ProyectoDetalleSerializer,
     )
+    @extend_schema(
+        summary="Crea el producto que deja el proyecto y lo asocia",
+        request=None,
+        responses={201: {"type": "object"}},
+    )
+    @action(detail=True, methods=["post"], url_path="crear-producto")
+    def crear_producto_action(self, request, pk=None):
+        from apps.productos.serializers import ProductoSerializer
+        from apps.productos.services import crear_producto_desde_proyecto
+
+        proyecto = self.get_object()
+        if not (codigos_roles_de(request.user) & {"ADMIN", "PMO"}):
+            raise PermissionDenied("Solo ADMIN y PMO crean productos.")
+        producto = crear_producto_desde_proyecto(proyecto)
+        return Response(ProductoSerializer(producto).data, status=201)
+
     @action(detail=True, methods=["post"], url_path="cambiar-estado")
     def cambiar_estado_action(self, request, pk=None):
         proyecto = self.get_object()

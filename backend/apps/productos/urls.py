@@ -1,0 +1,10 @@
+from rest_framework.routers import DefaultRouter
+
+from .views import ClienteViewSet, ProductoClienteViewSet, ProductoViewSet
+
+router = DefaultRouter()
+router.register("productos", ProductoViewSet, basename="producto")
+router.register("clientes", ClienteViewSet, basename="cliente")
+router.register("clientes-producto", ProductoClienteViewSet, basename="cliente-producto")
+
+urlpatterns = router.urls
