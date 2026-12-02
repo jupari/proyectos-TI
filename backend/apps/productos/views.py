@@ -1,10 +1,17 @@
 from django.db import IntegrityError, transaction
+from django.http import HttpResponse
+from drf_spectacular.utils import extend_schema
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 
 from apps.core.permissions import EsPmoOAdminOSoloLectura
+from apps.core.roles import codigos_roles_de
 from apps.core.views import ViewSetBase
 
+from .excel import excel_de_historia
 from .filters import FiltroCliente, FiltroProducto, FiltroProductoCliente
+from .historia import historia_horas
 from .models import Cliente, Producto, ProductoCliente
 from .serializers import ClienteSerializer, ProductoClienteSerializer, ProductoSerializer
 from .services import crear_producto
@@ -21,6 +28,36 @@ class ProductoViewSet(ViewSetBase):
 
     def perform_create(self, serializer):
         serializer.instance = crear_producto(**serializer.validated_data)
+
+    def _historia(self, request):
+        con_costos = bool(codigos_roles_de(request.user) & {"ADMIN", "PMO"})
+        return historia_horas(self.get_object(), con_costos=con_costos)
+
+    @extend_schema(
+        summary="Historia de horas del producto",
+        description="Horas aprobadas de todos los proyectos del producto, por mes, proyecto, "
+        "persona y perfil. Construcción y mantenimiento se separan por la fecha de puesta en "
+        "producción. Los valores en dinero solo se incluyen para ADMIN y PMO.",
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["get"], url_path="historia-horas")
+    def historia_horas_action(self, request, pk=None):
+        return Response(self._historia(request))
+
+    @extend_schema(
+        summary="Exporta a Excel la historia de horas del producto",
+        responses={(200, "application/octet-stream"): bytes},
+    )
+    @action(detail=True, methods=["get"], url_path="historia-horas/exportar")
+    def exportar_historia_horas(self, request, pk=None):
+        datos = self._historia(request)
+        respuesta = HttpResponse(
+            excel_de_historia(datos),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        codigo = datos["producto"]["codigo"]
+        respuesta["Content-Disposition"] = f'attachment; filename="historia-horas-{codigo}.xlsx"'
+        return respuesta
 
 
 class ClienteViewSet(ViewSetBase):

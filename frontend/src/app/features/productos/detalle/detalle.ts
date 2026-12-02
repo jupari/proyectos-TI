@@ -23,8 +23,15 @@ import { Datepicker } from '../../../shared/ui/datepicker/datepicker';
 import { EstadoVacio } from '../../../shared/ui/estado-vacio/estado-vacio';
 import { Input } from '../../../shared/ui/input/input';
 import { Modal } from '../../../shared/ui/modal/modal';
+import { PestanaTab, Tabs } from '../../../shared/ui/tabs/tabs';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ClientesProductoService, ClientesService, ProductosService } from '../data/productos.service';
+import { HistoriaHorasProducto } from './historia-horas/historia-horas';
+
+const PESTANAS: PestanaTab[] = [
+  { id: 'datos', etiqueta: 'Datos' },
+  { id: 'horas', etiqueta: 'Historia de horas' },
+];
 
 function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
   return Object.entries(etiquetas).map(([valor, etiqueta]) => ({ valor, etiqueta }));
@@ -48,6 +55,8 @@ function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
     Input,
     Modal,
     Select,
+    Tabs,
+    HistoriaHorasProducto,
     EtiquetaEnumPipe,
     FechaCortaPipe,
   ],
@@ -66,6 +75,9 @@ export class DetalleProducto {
   protected readonly ETIQUETAS_ESTADO_PRODUCTO_CLIENTE = ETIQUETAS_ESTADO_PRODUCTO_CLIENTE;
   protected readonly ETIQUETAS_ESTADO_PROYECTO = ETIQUETAS_ESTADO_PROYECTO;
   protected readonly ETIQUETAS_TIPO_PRODUCTO = ETIQUETAS_TIPO_PRODUCTO;
+
+  protected readonly pestanas = PESTANAS;
+  protected readonly pestanaActiva = signal('datos');
 
   private readonly id = this.ruta.snapshot.paramMap.get('id')!;
   protected readonly cargando = signal(true);

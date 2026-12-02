@@ -110,3 +110,34 @@ export interface Cliente extends ModeloBase {
   contacto_correo: string;
   contacto_telefono: string;
 }
+
+/** `GET /productos/{id}/historia-horas/`: horas aprobadas de todos los proyectos del producto.
+ * Los valores en dinero vienen en `null` para quien no es ADMIN ni PMO. */
+export interface HistoriaHoras {
+  producto: { id: string; codigo: string; nombre: string; fecha_produccion: string | null };
+  puede_ver_costos: boolean;
+  resumen: {
+    horas_planeadas: number;
+    horas_ejecutadas: number;
+    horas_construccion: number;
+    horas_posproduccion: number;
+    pct_horas: number | null;
+    costo_ejecutado: number | null;
+    costo_construccion: number | null;
+    primer_mes: string | null;
+    ultimo_mes: string | null;
+  };
+  por_mes: { mes: string; construccion: number; posproduccion: number; total: number }[];
+  por_proyecto: {
+    id: string;
+    codigo: string;
+    nombre: string;
+    estado: string;
+    horas_planeadas: number;
+    horas_ejecutadas: number;
+    pct_horas: number | null;
+    costo: number | null;
+  }[];
+  por_recurso: { id: string; nombre: string; perfil: string; horas: number; costo: number | null }[];
+  por_perfil: { perfil: string; horas: number; costo: number | null }[];
+}

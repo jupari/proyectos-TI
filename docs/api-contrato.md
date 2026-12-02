@@ -240,6 +240,13 @@ Bloque `resumen_ejecucion` que se reutiliza en varias respuestas:
 
 Los proyectos exponen `producto`, `producto_codigo` y `producto_nombre`.
 
+| Método y ruta | Descripción |
+|---|---|
+| `GET /productos/{id}/historia-horas/` | Historia de horas: `resumen` (planeadas, ejecutadas, construcción, mantenimiento y soporte, % de lo planeado), `por_mes` (continuo, entre el primer y el último mes con horas), `por_proyecto`, `por_recurso` y `por_perfil`. Solo cuentan las horas **aprobadas**. Los valores en dinero vienen en `null` salvo para `ADMIN` y `PMO` (`puede_ver_costos`) |
+| `GET /productos/{id}/historia-horas/exportar/` | El mismo contenido en `.xlsx` (hojas Resumen, Por mes, Por proyecto y Por persona), con las columnas de costo solo para `ADMIN` y `PMO` |
+
+Las horas desde `Producto.fecha_produccion` se cuentan como mantenimiento y soporte; sin esa fecha, todo es construcción. «Planeadas» es la suma de las asignaciones de los proyectos del producto.
+
 ## 8. Permisos por recurso
 
 `L` lista/lectura · `C` crear · `E` editar · `B` borrar (lógico) · `A` aprobar/publicar ·

@@ -1,7 +1,15 @@
 import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
 
+import { environment } from '../../../../environments/environment';
 import { ApiService } from '../../../core/api/api.service';
-import { Cliente, ClienteProducto, Producto, ProductoEscritura } from '../../../core/models';
+import {
+  Cliente,
+  ClienteProducto,
+  HistoriaHoras,
+  Producto,
+  ProductoEscritura,
+} from '../../../core/models';
 
 @Injectable({ providedIn: 'root' })
 export class ProductosService extends ApiService<Producto> {
@@ -13,6 +21,16 @@ export class ProductosService extends ApiService<Producto> {
 
   actualizarProducto(id: string, cuerpo: ProductoEscritura) {
     return this.actualizar(id, cuerpo as unknown as Partial<Producto>);
+  }
+
+  historiaHoras(id: string): Observable<HistoriaHoras> {
+    return this.accionGet<HistoriaHoras>(id, 'historia-horas');
+  }
+
+  exportarHistoriaHoras(id: string): Observable<Blob> {
+    return this.http.get(`${environment.apiBaseUrl}/productos/${id}/historia-horas/exportar/`, {
+      responseType: 'blob',
+    });
   }
 }
 

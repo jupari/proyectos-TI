@@ -1,0 +1,162 @@
+@if (cargando()) {
+  <div class="h-48 animate-pulse rounded-panel bg-neutro-100"></div>
+} @else if (error()) {
+  <p class="rounded-panel border border-peligro/30 bg-peligro/5 p-4 text-sm text-peligro">
+    No se pudo cargar la historia de horas.
+  </p>
+} @else if (datos(); as d) {
+  <div class="flex flex-col gap-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p class="text-sm text-neutro-500">
+        Horas aprobadas de todos los proyectos del producto
+        @if (d.producto.fecha_produccion) {
+          ; lo registrado desde la puesta en producción se cuenta como mantenimiento y soporte.
+        } @else {
+          . Sin fecha de puesta en producción, todo cuenta como construcción.
+        }
+      </p>
+      <app-boton variante="secundario" tamano="sm" [cargando]="exportando()" (clic)="exportar()">
+        Exportar a Excel
+      </app-boton>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <app-ficha-resumen
+        etiqueta="Horas ejecutadas"
+        [valor]="numero(d.resumen.horas_ejecutadas)"
+        [nota]="'de ' + numero(d.resumen.horas_planeadas) + ' planeadas · ' + porcentaje(d.resumen.pct_horas)"
+        tono="primario"
+      />
+      <app-ficha-resumen
+        etiqueta="Construcción"
+        [valor]="numero(d.resumen.horas_construccion)"
+        nota="Horas hasta la puesta en producción"
+      />
+      <app-ficha-resumen
+        etiqueta="Mantenimiento y soporte"
+        [valor]="numero(d.resumen.horas_posproduccion)"
+        nota="Horas desde la puesta en producción"
+      />
+      @if (d.puede_ver_costos) {
+        <app-ficha-resumen
+          etiqueta="Costo ejecutado"
+          [valor]="(d.resumen.costo_ejecutado | moneda)"
+          [nota]="'Construcción: ' + (d.resumen.costo_construccion | moneda)"
+        />
+      } @else {
+        <app-ficha-resumen
+          etiqueta="Periodo con horas"
+          [valor]="nombreMes(d.resumen.primer_mes)"
+          [nota]="'hasta ' + nombreMes(d.resumen.ultimo_mes)"
+        />
+      }
+    </div>
+
+    @if (!hayHoras()) {
+      <app-estado-vacio
+        mensaje="Este producto aún no tiene horas aprobadas. Aparecen cuando se aprueban las horas de sus proyectos."
+      />
+    } @else {
+      <app-card titulo="Horas por mes">
+        <app-grafico
+          tipo="bar"
+          [datos]="grafico()"
+          [opciones]="opcionesGrafico"
+          etiqueta="Horas aprobadas por mes, de construcción y de mantenimiento y soporte"
+          [columnasTabla]="['Mes', 'Construcción', 'Mantenimiento y soporte']"
+          [filasTabla]="filasTabla()"
+        />
+      </app-card>
+
+      <app-card titulo="Por proyecto">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="text-xs uppercase tracking-wide text-neutro-500">
+                <th class="py-2 pr-4 font-semibold">Proyecto</th>
+                <th class="py-2 pr-4 text-right font-semibold">Planeadas</th>
+                <th class="py-2 pr-4 text-right font-semibold">Ejecutadas</th>
+                <th class="py-2 pr-4 text-right font-semibold">% de lo planeado</th>
+                @if (d.puede_ver_costos) {
+                  <th class="py-2 text-right font-semibold">Costo</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of d.por_proyecto; track p.id) {
+                <tr class="border-t border-neutro-100">
+                  <td class="py-2 pr-4">
+                    <a [routerLink]="['/proyectos', p.id]" class="font-medium text-primario-700 hover:underline">
+                      {{ p.codigo }} — {{ p.nombre }}
+                    </a>
+                  </td>
+                  <td class="py-2 pr-4 text-right tabular-nums">{{ numero(p.horas_planeadas) }}</td>
+                  <td class="py-2 pr-4 text-right tabular-nums">{{ numero(p.horas_ejecutadas) }}</td>
+                  <td class="py-2 pr-4 text-right tabular-nums">{{ porcentaje(p.pct_horas) }}</td>
+                  @if (d.puede_ver_costos) {
+                    <td class="py-2 text-right tabular-nums">{{ p.costo | moneda }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </app-card>
+
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <app-card titulo="Por persona">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="text-xs uppercase tracking-wide text-neutro-500">
+                <th class="py-2 pr-4 font-semibold">Persona</th>
+                <th class="py-2 pr-4 text-right font-semibold">Horas</th>
+                @if (d.puede_ver_costos) {
+                  <th class="py-2 text-right font-semibold">Costo</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of d.por_recurso; track r.id) {
+                <tr class="border-t border-neutro-100">
+                  <td class="py-2 pr-4">
+                    <span class="text-neutro-800">{{ r.nombre }}</span>
+                    <span class="block text-xs text-neutro-500">{{ r.perfil }}</span>
+                  </td>
+                  <td class="py-2 pr-4 text-right tabular-nums">{{ numero(r.horas) }}</td>
+                  @if (d.puede_ver_costos) {
+                    <td class="py-2 text-right tabular-nums">{{ r.costo | moneda }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </app-card>
+
+        <app-card titulo="Por perfil">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="text-xs uppercase tracking-wide text-neutro-500">
+                <th class="py-2 pr-4 font-semibold">Perfil</th>
+                <th class="py-2 pr-4 text-right font-semibold">Horas</th>
+                @if (d.puede_ver_costos) {
+                  <th class="py-2 text-right font-semibold">Costo</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of d.por_perfil; track p.perfil) {
+                <tr class="border-t border-neutro-100">
+                  <td class="py-2 pr-4 text-neutro-800">{{ p.perfil }}</td>
+                  <td class="py-2 pr-4 text-right tabular-nums">{{ numero(p.horas) }}</td>
+                  @if (d.puede_ver_costos) {
+                    <td class="py-2 text-right tabular-nums">{{ p.costo | moneda }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </app-card>
+      </div>
+    }
+  </div>
+}
