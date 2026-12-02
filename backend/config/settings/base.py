@@ -115,6 +115,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 MONEDA_BASE = env("MONEDA_BASE", default="COP")
 MAX_UPLOAD_MB = env.int("MAX_UPLOAD_MB", default=25)
+
+# Fase 16: con `True`, cerrar un proyecto (o pasarlo a producción y soporte) sin la hoja de vida
+# de su producto completa exige que ADMIN o PMO lo justifique. Con `False` (por defecto) solo avisa.
+HOJA_DE_VIDA_BLOQUEA_CIERRE = env.bool("HOJA_DE_VIDA_BLOQUEA_CIERRE", default=False)
 EXTENSIONES_PERMITIDAS = env.list(
     "EXTENSIONES_PERMITIDAS",
     default=["pdf", "docx", "xlsx", "pptx", "png", "jpg", "jpeg", "msg", "txt", "csv", "zip"],

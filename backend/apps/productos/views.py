@@ -3,10 +3,10 @@ import datetime
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import FileResponse, HttpResponse
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
@@ -56,7 +56,15 @@ from .serializers import (
     RepositorioSerializer,
     VersionProductoSerializer,
 )
-from .services import alertas_de_acceso, crear_producto, sincronizar_version_actual
+from .services import (
+    alertas_de_acceso,
+    alinear_proyectos_con_ciclo_vida,
+    crear_producto,
+    crear_productos_desde_proyectos,
+    productos_con_documentacion_incompleta,
+    proyectos_candidatos_a_producto,
+    sincronizar_version_actual,
+)
 
 
 class ProductoViewSet(ViewSetBase):
@@ -70,6 +78,84 @@ class ProductoViewSet(ViewSetBase):
 
     def perform_create(self, serializer):
         serializer.instance = crear_producto(**serializer.validated_data)
+
+    def perform_update(self, serializer):
+        ciclo_anterior = serializer.instance.ciclo_vida
+        super().perform_update(serializer)
+        if serializer.instance.ciclo_vida != ciclo_anterior:
+            alinear_proyectos_con_ciclo_vida(serializer.instance)
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.query_params.get("documentacion_incompleta") in ("true", "1"):
+            queryset = queryset.filter(id__in=productos_con_documentacion_incompleta())
+        return queryset
+
+    def _solo_admin_o_pmo(self, request):
+        if not (codigos_roles_de(request.user) & {"ADMIN", "PMO"}):
+            raise PermissionDenied("Solo ADMIN y PMO.")
+
+    @extend_schema(
+        summary="Cifras de las hojas de vida",
+        description="Productos en producción o soporte, cuántos tienen documentación obligatoria "
+        "incompleta y cuántos proyectos en producción o soporte aún no tienen producto.",
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=False, methods=["get"])
+    def resumen(self, request):
+        en_operacion = Producto.objects.filter(
+            activo=True, ciclo_vida__in=["PRODUCCION", "SOPORTE"]
+        ).count()
+        incompletos = len(productos_con_documentacion_incompleta())
+        return Response(
+            {
+                "en_operacion": en_operacion,
+                "documentacion_incompleta": incompletos,
+                "proyectos_sin_producto": proyectos_candidatos_a_producto().count(),
+            }
+        )
+
+    @extend_schema(
+        summary="Proyectos que ya viven en producción o soporte y no tienen producto",
+        parameters=[OpenApiParameter("incluir_cerrados", bool, required=False)],
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=False, methods=["get"], url_path="candidatos-desde-proyectos")
+    def candidatos_desde_proyectos(self, request):
+        self._solo_admin_o_pmo(request)
+        incluir = request.query_params.get("incluir_cerrados") in ("true", "1")
+        return Response(
+            [
+                {
+                    "id": str(p.id),
+                    "codigo": p.codigo,
+                    "nombre": p.nombre,
+                    "estado": p.estado,
+                    "gerente_nombre": p.gerente.nombre_completo if p.gerente else None,
+                }
+                for p in proyectos_candidatos_a_producto(incluir)
+            ]
+        )
+
+    @extend_schema(
+        summary="Crea el producto de varios proyectos de una vez",
+        description='Cuerpo: `{"proyectos": [id, ...]}`. Cada producto nace con los datos de '
+        "su proyecto para que se revise y complete después. Los proyectos que ya tienen producto "
+        "se omiten.",
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=False, methods=["post"], url_path="crear-desde-proyectos")
+    def crear_desde_proyectos(self, request):
+        from apps.proyectos.models import Proyecto
+
+        self._solo_admin_o_pmo(request)
+        ids = request.data.get("proyectos")
+        if not isinstance(ids, list) or not ids:
+            raise ValidationError({"proyectos": ["Indique los proyectos a convertir en producto."]})
+        creados, omitidos = crear_productos_desde_proyectos(
+            Proyecto.objects.filter(pk__in=ids, activo=True).order_by("codigo")
+        )
+        return Response({"creados": creados, "omitidos": omitidos})
 
     def _historia(self, request):
         con_costos = bool(codigos_roles_de(request.user) & {"ADMIN", "PMO"})

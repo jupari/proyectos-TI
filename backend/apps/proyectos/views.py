@@ -89,12 +89,62 @@ class ProyectoViewSet(MixinAlcancePorRol, ViewSetBase):
                 "properties": {
                     "estado": {"type": "string"},
                     "observacion": {"type": "string"},
+                    "justificacion_hoja_de_vida": {"type": "string"},
                 },
                 "required": ["estado", "observacion"],
             }
         },
         responses=ProyectoDetalleSerializer,
     )
+    @action(detail=True, methods=["post"], url_path="cambiar-estado")
+    def cambiar_estado_action(self, request, pk=None):
+        proyecto = self.get_object()
+        faltantes = [campo for campo in ("estado", "observacion") if not request.data.get(campo)]
+        if faltantes:
+            raise ValidationError({campo: ["Este campo es obligatorio."] for campo in faltantes})
+
+        cambiar_estado(
+            proyecto,
+            request.data["estado"],
+            request.data["observacion"],
+            request.user,
+            justificacion_hoja_de_vida=request.data.get("justificacion_hoja_de_vida", ""),
+        )
+        pendientes = getattr(proyecto, "hoja_de_vida_pendiente", [])
+        proyecto.refresh_from_db()
+        serializer = ProyectoDetalleSerializer(proyecto, context=self.get_serializer_context())
+        # Con el bloqueo apagado, cerrar sin la hoja de vida solo avisa: aquí van los avisos.
+        return Response({**serializer.data, "hoja_de_vida_pendiente": pendientes})
+
+    @extend_schema(
+        summary="Lo que le falta a la hoja de vida para cambiar de estado",
+        description="Para `CERRADO` y `PRODUCCION_SOPORTE`: los pendientes de la hoja de vida del "
+        "producto, si el cambio quedaría bloqueado y si quien consulta puede justificarlo.",
+        parameters=[OpenApiParameter("estado_nuevo", str, required=True)],
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["get"], url_path="hoja-de-vida-cierre")
+    def hoja_de_vida_cierre(self, request, pk=None):
+        from django.conf import settings
+
+        from apps.productos.services import hoja_de_vida_pendiente
+
+        from .services import ESTADOS_CON_HOJA_DE_VIDA
+
+        proyecto = self.get_object()
+        estado = request.query_params.get("estado_nuevo", "")
+        pendientes = (
+            hoja_de_vida_pendiente(proyecto, estado) if estado in ESTADOS_CON_HOJA_DE_VIDA else []
+        )
+        return Response(
+            {
+                "estado": estado,
+                "pendientes": pendientes,
+                "bloquea": bool(pendientes) and settings.HOJA_DE_VIDA_BLOQUEA_CIERRE,
+                "puede_justificar": bool(codigos_roles_de(request.user) & {"ADMIN", "PMO"}),
+            }
+        )
+
     @extend_schema(
         summary="Crea el producto que deja el proyecto y lo asocia",
         request=None,
@@ -110,20 +160,6 @@ class ProyectoViewSet(MixinAlcancePorRol, ViewSetBase):
             raise PermissionDenied("Solo ADMIN y PMO crean productos.")
         producto = crear_producto_desde_proyecto(proyecto)
         return Response(ProductoSerializer(producto).data, status=201)
-
-    @action(detail=True, methods=["post"], url_path="cambiar-estado")
-    def cambiar_estado_action(self, request, pk=None):
-        proyecto = self.get_object()
-        faltantes = [
-            campo for campo in ("estado", "observacion") if not request.data.get(campo)
-        ]
-        if faltantes:
-            raise ValidationError({campo: ["Este campo es obligatorio."] for campo in faltantes})
-
-        cambiar_estado(proyecto, request.data["estado"], request.data["observacion"], request.user)
-        proyecto.refresh_from_db()
-        serializer = ProyectoDetalleSerializer(proyecto, context=self.get_serializer_context())
-        return Response(serializer.data)
 
     @extend_schema(
         summary="KPIs del proyecto",

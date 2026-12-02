@@ -6,11 +6,13 @@ import contextvars
 import datetime
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
 
 from apps.core.choices import EstadoProyecto, EstadoTarea, TipoEvento
 from apps.core.exceptions import ErrorConflicto, ErrorReglaNegocio
+from apps.core.roles import codigos_roles_de
 from apps.core.services import registrar_evento
 
 # Grafo de transiciones válidas (docs/modelo-datos.md §3).
@@ -48,11 +50,7 @@ def _validar_precondiciones(proyecto, estado_nuevo):
             )
         if not proyecto.asignaciones.filter(activo=True).exists():
             raise ErrorReglaNegocio(
-                {
-                    "asignaciones": [
-                        "El proyecto debe tener al menos una asignación de recurso."
-                    ]
-                }
+                {"asignaciones": ["El proyecto debe tener al menos una asignación de recurso."]}
             )
     if estado_nuevo == EstadoProyecto.CERRADO:
         if not proyecto.fecha_fin_real:
@@ -63,10 +61,46 @@ def _validar_precondiciones(proyecto, estado_nuevo):
             )
 
 
+ESTADOS_CON_HOJA_DE_VIDA = {EstadoProyecto.CERRADO, EstadoProyecto.PRODUCCION_SOPORTE}
+
+
+def _revisar_hoja_de_vida(proyecto, estado_nuevo, usuario, justificacion):
+    """Fase 16: el proyecto debe terminar en un producto con su hoja de vida. Primero avisa; con
+    `HOJA_DE_VIDA_BLOQUEA_CIERRE` exige además que `ADMIN` o `PMO` lo justifique.
+    Devuelve los pendientes."""
+    if estado_nuevo not in ESTADOS_CON_HOJA_DE_VIDA:
+        return []
+    from apps.productos.services import hoja_de_vida_pendiente
+
+    pendientes = hoja_de_vida_pendiente(proyecto, estado_nuevo)
+    if pendientes and settings.HOJA_DE_VIDA_BLOQUEA_CIERRE:
+        puede_justificar = bool(codigos_roles_de(usuario) & {"ADMIN", "PMO"})
+        if not (justificacion or "").strip():
+            raise ErrorReglaNegocio(
+                {
+                    "hoja_de_vida": pendientes,
+                    "justificacion_hoja_de_vida": [
+                        "Complete la hoja de vida del producto o, si es ADMIN o PMO, "
+                        "justifique el cierre sin completarla."
+                    ],
+                }
+            )
+        if not puede_justificar:
+            raise ErrorReglaNegocio(
+                {
+                    "justificacion_hoja_de_vida": [
+                        "Solo ADMIN o PMO pueden cerrar sin la hoja de vida completa."
+                    ]
+                }
+            )
+    return pendientes
+
+
 @transaction.atomic
-def cambiar_estado(proyecto, estado_nuevo, observacion, usuario):
+def cambiar_estado(proyecto, estado_nuevo, observacion, usuario, justificacion_hoja_de_vida=""):
     validar_transicion(proyecto, estado_nuevo)
     _validar_precondiciones(proyecto, estado_nuevo)
+    pendientes = _revisar_hoja_de_vida(proyecto, estado_nuevo, usuario, justificacion_hoja_de_vida)
 
     estado_anterior = proyecto.estado
     proyecto.estado = estado_nuevo
@@ -79,9 +113,21 @@ def cambiar_estado(proyecto, estado_nuevo, observacion, usuario):
         descripcion=f"Cambio de estado de {proyecto.codigo}: {estado_anterior} → {estado_nuevo}.",
         proyecto=proyecto,
         antes={"estado": estado_anterior},
-        despues={"estado": estado_nuevo, "observacion": observacion},
+        despues={
+            "estado": estado_nuevo,
+            "observacion": observacion,
+            **(
+                {
+                    "hoja_de_vida_pendiente": pendientes,
+                    "justificacion_hoja_de_vida": justificacion_hoja_de_vida,
+                }
+                if pendientes
+                else {}
+            ),
+        },
         usuario=usuario,
     )
+    proyecto.hoja_de_vida_pendiente = pendientes
     return proyecto
 
 
