@@ -1,7 +1,7 @@
 # Fase 16 — Hoja de vida del producto
 
 **Depende de:** fases 05 (proyectos), 08 (ejecución de horas), 09 (expediente y bitácora) y 14
-(Jira) · **Esfuerzo:** 6-8 sesiones · **Estado:** plan aprobado; fases 1 a 5 hechas (catálogo, historia de horas, documentación, operación, accesos); siguiente: fase 6 (cierre de proyecto y migración)
+(Jira) · **Esfuerzo:** 6-8 sesiones · **Estado:** plan aprobado; fases 1 a 6 hechas; falta la fase 7 (hoja de vida exportable en PDF)
 
 ## Objetivo
 

@@ -33,6 +33,18 @@ export interface ProyectoDetalle extends Omit<ProyectoLista, 'resumen_ejecucion'
   clave_jira: string;
 }
 
+/** `GET /proyectos/{id}/hoja-de-vida-cierre/`: pendientes de la hoja de vida del producto. */
+export interface HojaDeVidaCierre {
+  estado: string;
+  pendientes: string[];
+  /** Con `true`, el cambio no se hace sin que ADMIN o PMO lo justifique. */
+  bloquea: boolean;
+  puede_justificar: boolean;
+}
+
+/** Respuesta de `cambiar-estado`: el proyecto y, si cerró sin la hoja de vida completa, el aviso. */
+export type CambioEstadoProyecto = ProyectoDetalle & { hoja_de_vida_pendiente?: string[] };
+
 /** Cuerpo aceptado por `ProyectoEscrituraSerializer`: sin `codigo` (lo
  * genera el servidor) ni `estado` (se cambia solo con `cambiarEstado`). */
 export interface ProyectoEscritura {

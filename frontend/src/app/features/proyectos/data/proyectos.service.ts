@@ -15,9 +15,11 @@ import {
 } from '../../../core/models';
 import { FilaCronograma } from '../../tareas/data/tareas.model';
 import {
+  CambioEstadoProyecto,
   ComparativoEjecucion,
   ExpedienteProyecto,
   FiltrosProyecto,
+  HojaDeVidaCierre,
   ProyectoDetalle,
   ProyectoEscritura,
   ProyectoLista,
@@ -48,8 +50,22 @@ export class ProyectosService extends ApiService<Proyecto> {
     return this.actualizar(id, cuerpo as Partial<Proyecto>) as unknown as Observable<ProyectoDetalle>;
   }
 
-  cambiarEstado(id: string, estado: string, observacion: string): Observable<ProyectoDetalle> {
-    return this.accion<ProyectoDetalle>(id, 'cambiar-estado', { estado, observacion });
+  cambiarEstado(
+    id: string,
+    estado: string,
+    observacion: string,
+    justificacionHojaDeVida = '',
+  ): Observable<CambioEstadoProyecto> {
+    return this.accion<CambioEstadoProyecto>(id, 'cambiar-estado', {
+      estado,
+      observacion,
+      justificacion_hoja_de_vida: justificacionHojaDeVida,
+    });
+  }
+
+  /** Lo que le falta a la hoja de vida del producto para pasar a `estado` (fase 16). */
+  hojaDeVidaParaCambio(id: string, estado: string): Observable<HojaDeVidaCierre> {
+    return this.accionGet<HojaDeVidaCierre>(id, 'hoja-de-vida-cierre', { estado_nuevo: estado });
   }
 
   fases(id: string): Observable<FaseProyecto[]> {

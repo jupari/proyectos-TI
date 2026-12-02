@@ -271,6 +271,20 @@ Los cuatro recursos siguen la misma regla de permisos que los documentos: leen t
 | `GET/POST /accesos/` · `PATCH/DELETE /accesos/{id}/` | Accesos (filtros `producto`, `instalacion`, `tipo`, `responsable`). Cada uno trae `alertas`. Rechaza texto con forma de clave. Solo ve y edita `ADMIN`, `PMO` y quien lidera o es dueño del producto; borra `ADMIN` y `PMO` |
 | `GET /accesos/alertas/` | Accesos con alertas, `por_alerta` y agrupados por producto, solo de los que el usuario puede ver |
 
+| Método y ruta | Descripción |
+|---|---|
+| `GET /proyectos/{id}/hoja-de-vida-cierre/?estado_nuevo=CERRADO` | Lo que le falta a la hoja de vida del producto para ese estado (`CERRADO` o `PRODUCCION_SOPORTE`): `pendientes`, `bloquea` (si `HOJA_DE_VIDA_BLOQUEA_CIERRE` está activo) y `puede_justificar` (`ADMIN` y `PMO`) |
+| `POST /proyectos/{id}/cambiar-estado/` | Acepta además `justificacion_hoja_de_vida`. Con el bloqueo apagado (por defecto) cerrar sin la hoja de vida completa solo avisa: la respuesta trae `hoja_de_vida_pendiente` y los pendientes quedan en la bitácora. Con el bloqueo activo, `422` salvo que `ADMIN` o `PMO` justifiquen |
+| `GET /productos/resumen/` | `en_operacion`, `documentacion_incompleta` y `proyectos_sin_producto` |
+| `GET /productos/?documentacion_incompleta=true` | Productos en producción o soporte a los que les falta algún documento obligatorio |
+| `GET /productos/candidatos-desde-proyectos/` | Proyectos en producción o soporte sin producto (`?incluir_cerrados=true` suma los cerrados). Solo `ADMIN` y `PMO` |
+| `POST /productos/crear-desde-proyectos/` | Cuerpo `{"proyectos": [id, ...]}`: crea el producto de cada uno con los datos del proyecto y devuelve `creados` y `omitidos`. Solo `ADMIN` y `PMO` |
+
+Cuando el ciclo de vida de un producto pasa a `PRODUCCION` o `SOPORTE`, los proyectos del producto que están en
+«Producción y soporte» encienden su indicador `en_produccion` o `en_soporte`. El comando de gestión
+`python manage.py proponer_productos [--crear] [--incluir-cerrados]` hace lo mismo que los dos últimos
+endpoints desde la consola.
+
 Las horas desde `Producto.fecha_produccion` se cuentan como mantenimiento y soporte; sin esa fecha, todo es construcción. «Planeadas» es la suma de las asignaciones de los proyectos del producto.
 
 ## 8. Permisos por recurso

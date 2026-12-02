@@ -8,7 +8,10 @@
       </p>
     </div>
     @if (puedeCrear()) {
-      <app-boton routerLink="/productos/nuevo">+ Nuevo producto</app-boton>
+      <div class="flex flex-wrap items-center gap-2">
+        <app-boton variante="secundario" (clic)="abrirMigracion()">Proyectos sin producto</app-boton>
+        <app-boton routerLink="/productos/nuevo">+ Nuevo producto</app-boton>
+      </div>
     }
   </div>
 
@@ -53,6 +56,11 @@
       [limpiable]="true"
       [ngModel]="criticidad()"
       (ngModelChange)="criticidad.set($event); aplicarFiltros()"
+    />
+    <app-switch
+      etiqueta="Documentación incompleta"
+      [ngModel]="docIncompleta()"
+      (ngModelChange)="docIncompleta.set($event); aplicarFiltros()"
     />
     <div class="flex justify-end">
       <app-boton variante="secundario" (clic)="limpiarFiltros()">Limpiar filtros</app-boton>
@@ -106,3 +114,64 @@
     (cambioPagina)="alCambiarPagina($event)"
   />
 </div>
+
+<app-modal
+  [abierto]="dialogoMigracionAbierto()"
+  titulo="Proyectos que ya viven en producción o soporte"
+  tamano="lg"
+  (cerrar)="cerrarMigracion()"
+>
+  <div class="flex flex-col gap-4">
+    <p class="text-sm text-neutro-600">
+      Estos proyectos todavía no tienen producto. Al crearlo, cada producto nace con los datos de su proyecto
+      (nombre, objetivo como propósito, área, gerente como propietario y líder técnico); después hay que
+      revisarlo y completar su hoja de vida.
+    </p>
+    <app-switch
+      etiqueta="Incluir también los proyectos cerrados"
+      [ngModel]="incluirCerrados()"
+      (ngModelChange)="cambiarIncluirCerrados($event)"
+    />
+    @if (cargandoCandidatos()) {
+      <div class="h-24 animate-pulse rounded-panel bg-neutro-100"></div>
+    } @else if (candidatos().length === 0) {
+      <p class="rounded-panel bg-neutro-50 px-4 py-6 text-center text-sm text-neutro-500">
+        No hay proyectos sin producto en este grupo.
+      </p>
+    } @else {
+      <ul class="max-h-80 divide-y divide-neutro-100 overflow-y-auto rounded-panel border border-neutro-200 text-sm">
+        @for (c of candidatos(); track c.id) {
+          <li>
+            <label class="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-neutro-50">
+              <input
+                type="checkbox"
+                class="mt-1"
+                [checked]="seleccionados().has(c.id)"
+                (change)="alternarSeleccion(c.id)"
+              />
+              <span>
+                <span class="font-medium text-neutro-800">{{ c.codigo }} — {{ c.nombre }}</span>
+                <span class="block text-xs text-neutro-500">
+                  {{ ETIQUETAS_ESTADO_PROYECTO[c.estado] ?? c.estado }}
+                  @if (c.gerente_nombre) {
+                    · Gerente: {{ c.gerente_nombre }}
+                  }
+                </span>
+              </span>
+            </label>
+          </li>
+        }
+      </ul>
+    }
+    <div class="flex justify-end gap-3">
+      <app-boton variante="secundario" (clic)="cerrarMigracion()">Cancelar</app-boton>
+      <app-boton
+        [cargando]="creando()"
+        [disabled]="seleccionados().size === 0"
+        (clic)="crearProductos()"
+      >
+        Crear {{ seleccionados().size }} producto(s)
+      </app-boton>
+    </div>
+  </div>
+</app-modal>

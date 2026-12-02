@@ -11,6 +11,7 @@ import {
   FiltrosTablero,
   OcupacionRecurso,
   PuntoEjecucionMensual,
+  ResumenProductos,
   ResumenGlobalTablero,
 } from '../../../core/models';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -28,6 +29,7 @@ import { Switch } from '../../../shared/ui/switch/switch';
 import { CambioOrden, ColumnaTabla, Tabla } from '../../../shared/ui/tabla/tabla';
 import { AreasService, PortafoliosService } from '../../admin/data/catalogos.service';
 import { UsuariosService } from '../../admin/data/usuarios.service';
+import { ProductosService } from '../../productos/data/productos.service';
 import { TableroService } from '../data/tablero.service';
 import { sincronizarQueryParams } from '../../../core/ui/query-params';
 
@@ -64,6 +66,7 @@ const PELIGRO = '#dc2626';
 })
 export class PanelTablero {
   private readonly tableroService = inject(TableroService);
+  private readonly productosService = inject(ProductosService);
   private readonly areasService = inject(AreasService);
   private readonly portafoliosService = inject(PortafoliosService);
   private readonly usuariosService = inject(UsuariosService);
@@ -103,6 +106,8 @@ export class PanelTablero {
   protected readonly ocupacion = signal<OcupacionRecurso[]>([]);
 
   protected readonly exportando = signal(false);
+  /** Cifras de las hojas de vida de los productos (fase 16); si no cargan, el aviso no se muestra. */
+  protected readonly resumenProductos = signal<ResumenProductos | null>(null);
   protected readonly ahora = signal(Date.now());
 
   protected readonly columnas: ColumnaTabla<FilaTableroProyecto>[] = [
@@ -285,6 +290,10 @@ export class PanelTablero {
     this.desde.set(parametros.get('desde'));
     this.hasta.set(parametros.get('hasta'));
     this.soloMisProyectos.set(parametros.get('mis_proyectos') === 'true');
+    this.productosService.resumen().subscribe({
+      next: (resumen) => this.resumenProductos.set(resumen),
+      error: () => this.resumenProductos.set(null),
+    });
 
     setInterval(() => this.ahora.set(Date.now()), 5000);
 

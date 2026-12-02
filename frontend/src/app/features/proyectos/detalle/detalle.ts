@@ -55,7 +55,11 @@ import { RecursosService } from '../../recursos/data/recursos.service';
 import { DependenciaTareaEscritura, DependenciasService } from '../../tareas/data/dependencias.service';
 import { FilaCronograma, NodoArbolTarea, TareaEscritura } from '../../tareas/data/tareas.model';
 import { TareasService } from '../../tareas/data/tareas.service';
-import { FilaComparativoEjecucion, ProyectoDetalle } from '../data/proyectos.model';
+import {
+  FilaComparativoEjecucion,
+  HojaDeVidaCierre,
+  ProyectoDetalle,
+} from '../data/proyectos.model';
 import { HitosService, ProyectosService, RubrosPresupuestoService } from '../data/proyectos.service';
 import { columnaDeFecha, construirPeriodosMes, construirPeriodosSemana, PeriodoCronograma, rangoFechasDe } from './cronograma.utils';
 import { HistorialSeguimientos } from './historial-seguimientos/historial-seguimientos';
@@ -177,6 +181,9 @@ export class DetalleProyecto {
   }
 
   protected readonly dialogoEstadoAbierto = signal(false);
+  /** Pendientes de la hoja de vida del producto para el estado elegido (cierre y producción). */
+  protected readonly hojaDeVida = signal<HojaDeVidaCierre | null>(null);
+  protected readonly justificacionHoja = signal('');
   protected readonly estadoSeleccionado = signal<string | null>(null);
   protected readonly observacionEstado = signal('');
   protected readonly cambiandoEstado = signal(false);
@@ -1370,7 +1377,21 @@ export class DetalleProyecto {
   protected abrirDialogoEstado(): void {
     this.estadoSeleccionado.set(null);
     this.observacionEstado.set('');
+    this.hojaDeVida.set(null);
+    this.justificacionHoja.set('');
     this.dialogoEstadoAbierto.set(true);
+  }
+
+  protected alElegirEstado(estado: string | null): void {
+    this.estadoSeleccionado.set(estado);
+    this.hojaDeVida.set(null);
+    if (estado !== 'CERRADO' && estado !== 'PRODUCCION_SOPORTE') return;
+    this.proyectosService.hojaDeVidaParaCambio(this.id, estado).subscribe({
+      next: (datos) => {
+        if (this.estadoSeleccionado() === estado) this.hojaDeVida.set(datos);
+      },
+      error: () => this.hojaDeVida.set(null),
+    });
   }
 
   protected cerrarDialogoEstado(): void {
@@ -1388,13 +1409,38 @@ export class DetalleProyecto {
       return;
     }
 
+    const hoja = this.hojaDeVida();
+    const justificacion = this.justificacionHoja().trim();
+    if (hoja?.bloquea && !hoja.puede_justificar) {
+      this.toast.mostrar({
+        tipo: 'error',
+        mensaje: 'Complete la hoja de vida del producto: solo ADMIN o PMO pueden cerrar sin ella.',
+      });
+      return;
+    }
+    if (hoja?.bloquea && !justificacion) {
+      this.toast.mostrar({
+        tipo: 'error',
+        mensaje: 'Escriba la justificación para cambiar el estado sin la hoja de vida completa.',
+      });
+      return;
+    }
+
     this.cambiandoEstado.set(true);
-    this.proyectosService.cambiarEstado(this.id, estado, observacion).subscribe({
-      next: (proyecto) => {
-        this.proyecto.set(proyecto);
+    this.proyectosService.cambiarEstado(this.id, estado, observacion, justificacion).subscribe({
+      next: (respuesta) => {
+        const { hoja_de_vida_pendiente: pendientes, ...proyecto } = respuesta;
+        this.proyecto.set(proyecto as ProyectoDetalle);
         this.cambiandoEstado.set(false);
         this.dialogoEstadoAbierto.set(false);
-        this.toast.mostrar({ tipo: 'exito', mensaje: 'Estado actualizado.' });
+        if (pendientes && pendientes.length > 0) {
+          this.toast.mostrar({
+            tipo: 'alerta',
+            mensaje: `Estado actualizado. Falta completar la hoja de vida: ${pendientes.join(' ')}`,
+          });
+        } else {
+          this.toast.mostrar({ tipo: 'exito', mensaje: 'Estado actualizado.' });
+        }
       },
       error: (error: unknown) => {
         this.cambiandoEstado.set(false);

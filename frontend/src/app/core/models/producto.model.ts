@@ -305,3 +305,24 @@ export interface ResumenAlertasAccesos {
   por_alerta: Partial<Record<AlertaAcceso, number>>;
   productos: { id: string; codigo: string; nombre: string; accesos: number }[];
 }
+
+/** `GET /productos/resumen/`: cifras de las hojas de vida. */
+export interface ResumenProductos {
+  en_operacion: number;
+  documentacion_incompleta: number;
+  proyectos_sin_producto: number;
+}
+
+/** Un proyecto que ya vive en producción o soporte y aún no tiene producto. */
+export interface CandidatoProducto {
+  id: string;
+  codigo: string;
+  nombre: string;
+  estado: string;
+  gerente_nombre: string | null;
+}
+
+export interface ResultadoCreacionProductos {
+  creados: { proyecto: string; producto: string }[];
+  omitidos: { proyecto: string; motivo: string }[];
+}

@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   ETIQUETAS_CICLO_VIDA_PRODUCTO,
   ETIQUETAS_CRITICIDAD_PRODUCTO,
   ETIQUETAS_TIPO_PRODUCTO,
+  CandidatoProducto,
+  ETIQUETAS_ESTADO_PROYECTO,
   Producto,
   RespuestaPaginada,
   ResumenAlertasAccesos,
@@ -16,6 +18,8 @@ import { EtiquetaEnumPipe } from '../../../shared/pipes';
 import { Badge } from '../../../shared/ui/badge/badge';
 import { Boton } from '../../../shared/ui/boton/boton';
 import { Input } from '../../../shared/ui/input/input';
+import { Modal } from '../../../shared/ui/modal/modal';
+import { Switch } from '../../../shared/ui/switch/switch';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ColumnaTabla, Tabla } from '../../../shared/ui/tabla/tabla';
 import { AccesosService, ProductosService } from '../data/productos.service';
@@ -29,15 +33,17 @@ function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
   selector: 'app-lista-productos',
   templateUrl: './lista.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Tabla, Boton, Badge, Input, Select, EtiquetaEnumPipe],
+  imports: [FormsModule, RouterLink, Tabla, Boton, Badge, Input, Modal, Select, Switch, EtiquetaEnumPipe],
 })
 export class ListaProductos {
   private readonly productosService = inject(ProductosService);
   private readonly accesosService = inject(AccesosService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly ETIQUETAS_CICLO_VIDA_PRODUCTO = ETIQUETAS_CICLO_VIDA_PRODUCTO;
+  protected readonly ETIQUETAS_ESTADO_PROYECTO: Record<string, string> = ETIQUETAS_ESTADO_PROYECTO;
   protected readonly ETIQUETAS_TIPO_PRODUCTO = ETIQUETAS_TIPO_PRODUCTO;
   protected readonly ETIQUETAS_CRITICIDAD_PRODUCTO = ETIQUETAS_CRITICIDAD_PRODUCTO;
 
@@ -49,12 +55,81 @@ export class ListaProductos {
   protected readonly cicloVida = signal<string | null>(null);
   protected readonly tipo = signal<string | null>(null);
   protected readonly criticidad = signal<string | null>(null);
+  /** Llega por la URL desde la tarjeta del tablero. */
+  protected readonly docIncompleta = signal(
+    this.ruta.snapshot.queryParamMap.get('documentacion_incompleta') === 'true',
+  );
 
   protected readonly opcionesCicloVida = opciones(ETIQUETAS_CICLO_VIDA_PRODUCTO);
   protected readonly opcionesTipo = opciones(ETIQUETAS_TIPO_PRODUCTO);
   protected readonly opcionesCriticidad = opciones(ETIQUETAS_CRITICIDAD_PRODUCTO);
 
   protected readonly puedeCrear = computed(() => this.auth.tienePermiso('productos.crear'));
+
+  // --- Convertir en productos los proyectos que ya están en producción o soporte ------------
+  protected readonly dialogoMigracionAbierto = signal(false);
+  protected readonly cargandoCandidatos = signal(false);
+  protected readonly candidatos = signal<CandidatoProducto[]>([]);
+  protected readonly seleccionados = signal<ReadonlySet<string>>(new Set());
+  protected readonly incluirCerrados = signal(false);
+  protected readonly creando = signal(false);
+
+  protected abrirMigracion(): void {
+    this.dialogoMigracionAbierto.set(true);
+    this.cargarCandidatos();
+  }
+
+  protected cerrarMigracion(): void {
+    this.dialogoMigracionAbierto.set(false);
+  }
+
+  protected cambiarIncluirCerrados(valor: boolean): void {
+    this.incluirCerrados.set(valor);
+    this.cargarCandidatos();
+  }
+
+  private cargarCandidatos(): void {
+    this.cargandoCandidatos.set(true);
+    this.productosService.candidatosDesdeProyectos(this.incluirCerrados()).subscribe({
+      next: (filas) => {
+        this.candidatos.set(filas);
+        this.seleccionados.set(new Set(filas.map((f) => f.id)));
+        this.cargandoCandidatos.set(false);
+      },
+      error: () => {
+        this.cargandoCandidatos.set(false);
+        this.toast.mostrar({ tipo: 'error', mensaje: 'No se pudo cargar la lista de proyectos.' });
+      },
+    });
+  }
+
+  protected alternarSeleccion(id: string): void {
+    const copia = new Set(this.seleccionados());
+    if (copia.has(id)) copia.delete(id);
+    else copia.add(id);
+    this.seleccionados.set(copia);
+  }
+
+  protected crearProductos(): void {
+    const ids = [...this.seleccionados()];
+    if (ids.length === 0) return;
+    this.creando.set(true);
+    this.productosService.crearDesdeProyectos(ids).subscribe({
+      next: (resultado) => {
+        this.creando.set(false);
+        this.dialogoMigracionAbierto.set(false);
+        this.toast.mostrar({
+          tipo: 'exito',
+          mensaje: `Se crearon ${resultado.creados.length} producto(s). Revíselos y complete su hoja de vida.`,
+        });
+        this.cargar();
+      },
+      error: () => {
+        this.creando.set(false);
+        this.toast.mostrar({ tipo: 'error', mensaje: 'No se pudieron crear los productos.' });
+      },
+    });
+  }
 
   protected readonly columnas: ColumnaTabla<Producto>[] = [
     { clave: 'codigo', titulo: 'Código', ordenable: false, ancho: '110px' },
@@ -89,6 +164,7 @@ export class ListaProductos {
         ciclo_vida: this.cicloVida() ?? undefined,
         tipo: this.tipo() ?? undefined,
         criticidad: this.criticidad() ?? undefined,
+        documentacion_incompleta: this.docIncompleta() || undefined,
         page: this.paginaActual() > 1 ? this.paginaActual() : undefined,
       })
       .subscribe({
@@ -118,6 +194,7 @@ export class ListaProductos {
     this.cicloVida.set(null);
     this.tipo.set(null);
     this.criticidad.set(null);
+    this.docIncompleta.set(false);
     this.aplicarFiltros();
   }
 }

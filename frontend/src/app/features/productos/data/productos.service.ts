@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { ApiService } from '../../../core/api/api.service';
 import {
   Acceso,
+  CandidatoProducto,
   Cliente,
   ClienteProducto,
   ContactoProducto,
@@ -15,7 +16,9 @@ import {
   Producto,
   ProductoEscritura,
   Repositorio,
+  ResultadoCreacionProductos,
   ResumenAlertasAccesos,
+  ResumenProductos,
   VersionProducto,
 } from '../../../core/models';
 
@@ -33,6 +36,24 @@ export class ProductosService extends ApiService<Producto> {
 
   historiaHoras(id: string): Observable<HistoriaHoras> {
     return this.accionGet<HistoriaHoras>(id, 'historia-horas');
+  }
+
+  resumen(): Observable<ResumenProductos> {
+    return this.http.get<ResumenProductos>(`${environment.apiBaseUrl}/productos/resumen/`);
+  }
+
+  candidatosDesdeProyectos(incluirCerrados: boolean): Observable<CandidatoProducto[]> {
+    return this.http.get<CandidatoProducto[]>(
+      `${environment.apiBaseUrl}/productos/candidatos-desde-proyectos/`,
+      { params: incluirCerrados ? { incluir_cerrados: 'true' } : {} },
+    );
+  }
+
+  crearDesdeProyectos(proyectos: string[]): Observable<ResultadoCreacionProductos> {
+    return this.http.post<ResultadoCreacionProductos>(
+      `${environment.apiBaseUrl}/productos/crear-desde-proyectos/`,
+      { proyectos },
+    );
   }
 
   documentacion(id: string): Observable<Documentacion> {

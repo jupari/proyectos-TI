@@ -533,6 +533,16 @@ Reglas:
 - **Visibilidad:** solo `ADMIN`, `PMO` y quien lidera o es dueño del producto. Los demás no ven ni los listados
   (el servidor filtra), porque revelan cómo está montada la infraestructura. Borrar: `ADMIN` y `PMO`.
 
+### Cierre del proyecto y hoja de vida (fase 6)
+
+- Al pasar un proyecto a `CERRADO` se revisa su hoja de vida: que tenga un producto y los cinco documentos
+  obligatorios. Al pasar a `PRODUCCION_SOPORTE` se pide además una instalación, un propietario y un contacto.
+- **Primero avisa, luego bloquea:** con `HOJA_DE_VIDA_BLOQUEA_CIERRE=false` (por defecto) el cambio se hace y los
+  pendientes quedan avisados y en la bitácora. Con `true`, el cambio exige completar la hoja de vida o que `ADMIN`
+  o `PMO` escriban una justificación, que también queda en la bitácora.
+- `Producto.ciclo_vida` en `PRODUCCION` o `SOPORTE` enciende `en_produccion` o `en_soporte` en los proyectos del
+  producto que están en «Producción y soporte».
+
 **Regla de credenciales (fase 16):** el modelo no tiene campos de clave ni contraseña, ni los tendrá:
 solo se registrará dónde vive cada acceso (ver el plan).
 

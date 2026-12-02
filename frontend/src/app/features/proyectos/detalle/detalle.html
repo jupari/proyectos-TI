@@ -756,9 +756,42 @@
         etiqueta="Nuevo estado *"
         [opciones]="opcionesTransicion()"
         [ngModel]="estadoSeleccionado()"
-        (ngModelChange)="estadoSeleccionado.set($event)"
+        (ngModelChange)="alElegirEstado($event)"
         name="estadoSeleccionado"
       />
+      @if (hojaDeVida(); as hoja) {
+        @if (hoja.pendientes.length > 0) {
+          <div class="rounded-panel border border-alerta/30 bg-alerta/5 px-3 py-3 text-sm text-neutro-700">
+            <p class="font-semibold">La hoja de vida del producto está incompleta</p>
+            <ul class="mt-1 list-disc pl-5">
+              @for (pendiente of hoja.pendientes; track pendiente) {
+                <li>{{ pendiente }}</li>
+              }
+            </ul>
+            @if (!hoja.bloquea) {
+              <p class="mt-2 text-xs text-neutro-500">
+                Puede continuar por ahora, pero conviene completarla: más adelante este paso la exigirá.
+              </p>
+            } @else if (hoja.puede_justificar) {
+              <p class="mt-2 text-xs text-neutro-500">
+                Para continuar sin completarla, escriba la justificación; quedará en la bitácora.
+              </p>
+            } @else {
+              <p class="mt-2 text-xs font-medium text-peligro">
+                No se puede continuar hasta completarla. Solo ADMIN o PMO pueden justificar la excepción.
+              </p>
+            }
+          </div>
+          @if (hoja.bloquea && hoja.puede_justificar) {
+            <app-textarea
+              etiqueta="Justificación *"
+              [ngModel]="justificacionHoja()"
+              (ngModelChange)="justificacionHoja.set($event)"
+              name="justificacionHoja"
+            />
+          }
+        }
+      }
       <app-textarea
         etiqueta="Observación *"
         [ngModel]="observacionEstado()"

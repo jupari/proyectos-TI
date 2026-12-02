@@ -134,6 +134,29 @@
         </app-card>
       </a>
     </div>
+
+    @if (resumenProductos(); as rp) {
+      @if (rp.documentacion_incompleta > 0 || rp.proyectos_sin_producto > 0) {
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-panel border border-alerta/30 bg-alerta/5 px-4 py-3 text-sm text-neutro-700">
+          <span class="font-semibold">Hojas de vida de los productos</span>
+          @if (rp.documentacion_incompleta > 0) {
+            <a
+              [routerLink]="['/productos']"
+              [queryParams]="{ documentacion_incompleta: 'true' }"
+              class="font-medium text-primario-700 hover:underline"
+            >
+              {{ rp.documentacion_incompleta }} de {{ rp.en_operacion }} en operación con documentación incompleta
+            </a>
+          }
+          @if (rp.proyectos_sin_producto > 0) {
+            <a [routerLink]="['/productos']" class="font-medium text-primario-700 hover:underline">
+              {{ rp.proyectos_sin_producto }}
+              {{ rp.proyectos_sin_producto === 1 ? 'proyecto en producción o soporte sin producto' : 'proyectos en producción o soporte sin producto' }}
+            </a>
+          }
+        </div>
+      }
+    }
   } @else {
     <app-estado-vacio mensaje="No hay proyectos en su alcance todavía." />
   }
