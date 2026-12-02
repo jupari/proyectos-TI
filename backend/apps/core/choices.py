@@ -231,3 +231,13 @@ class AlojamientoInstalacion(models.TextChoices):
     PROPIA = "PROPIA", "Infraestructura propia"
     CLIENTE = "CLIENTE", "Infraestructura del cliente"
     NUBE = "NUBE", "Nube"
+
+
+class TipoAcceso(models.TextChoices):
+    SERVIDOR = "SERVIDOR", "Servidor"
+    BASE_DATOS = "BASE_DATOS", "Base de datos"
+    PANEL = "PANEL", "Panel de administración"
+    API = "API", "API o servicio externo"
+    CUENTA_SERVICIO = "CUENTA_SERVICIO", "Cuenta de servicio"
+    REPOSITORIO = "REPOSITORIO", "Repositorio o registro de imágenes"
+    OTRO = "OTRO", "Otro"

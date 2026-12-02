@@ -1,6 +1,7 @@
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AccesoViewSet,
     ClienteViewSet,
     ContactoProductoViewSet,
     DocumentoProductoViewSet,
@@ -20,5 +21,6 @@ router.register("repositorios", RepositorioViewSet, basename="repositorio")
 router.register("versiones-producto", VersionProductoViewSet, basename="version-producto")
 router.register("instalaciones", InstalacionViewSet, basename="instalacion")
 router.register("contactos-producto", ContactoProductoViewSet, basename="contacto-producto")
+router.register("accesos", AccesoViewSet, basename="acceso")
 
 urlpatterns = router.urls

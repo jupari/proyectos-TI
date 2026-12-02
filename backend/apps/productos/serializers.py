@@ -7,6 +7,7 @@ from apps.core.exceptions import ErrorArchivo
 from apps.core.validators import validar_extension_archivo, validar_tamano_archivo
 
 from .models import (
+    Acceso,
     Cliente,
     ContactoProducto,
     DocumentoProducto,
@@ -16,6 +17,7 @@ from .models import (
     Repositorio,
     VersionProducto,
 )
+from .services import alertas_de_acceso, parece_contener_un_secreto
 
 
 class ClienteSerializer(serializers.ModelSerializer):
@@ -216,6 +218,14 @@ def _sin_credenciales(url):
     return url
 
 
+def _sin_secretos(texto):
+    if parece_contener_un_secreto(texto):
+        raise serializers.ValidationError(
+            "Parece que escribió una clave. No la guarde aquí: indique solo dónde está."
+        )
+    return texto
+
+
 class RepositorioSerializer(serializers.ModelSerializer):
     proveedor_etiqueta = serializers.CharField(source="get_proveedor_display", read_only=True)
     rol_etiqueta = serializers.CharField(source="get_rol_display", read_only=True)
@@ -313,6 +323,12 @@ class InstalacionSerializer(serializers.ModelSerializer):
     def validate_url(self, valor):
         return _sin_credenciales(valor)
 
+    def validate_acceso_como_llegar(self, valor):
+        return _sin_secretos(valor)
+
+    def validate_notas(self, valor):
+        return _sin_secretos(valor)
+
     def validate(self, attrs):
         alojamiento = attrs.get("alojamiento", getattr(self.instance, "alojamiento", None))
         cliente = attrs.get("cliente", getattr(self.instance, "cliente", None))
@@ -337,3 +353,52 @@ class ContactoProductoSerializer(serializers.ModelSerializer):
             "orden",
             "activo",
         ]
+
+
+class AccesoSerializer(serializers.ModelSerializer):
+    """Un acceso: qué es, con qué usuario y **dónde vive la clave**. No tiene campo de clave."""
+
+    producto = serializers.UUIDField(source="instalacion.producto_id", read_only=True)
+    instalacion_etiqueta = serializers.SerializerMethodField()
+    tipo_etiqueta = serializers.CharField(source="get_tipo_display", read_only=True)
+    responsable_nombre = serializers.CharField(
+        source="responsable.nombre_completo", read_only=True, default=None
+    )
+    alertas = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Acceso
+        fields = [
+            "id",
+            "producto",
+            "instalacion",
+            "instalacion_etiqueta",
+            "tipo",
+            "tipo_etiqueta",
+            "descripcion",
+            "usuario",
+            "donde_vive_la_clave",
+            "responsable",
+            "responsable_nombre",
+            "ultima_rotacion",
+            "vence_en",
+            "alertas",
+            "activo",
+        ]
+
+    def get_instalacion_etiqueta(self, obj) -> str:
+        instalacion = obj.instalacion
+        cliente = f" · {instalacion.cliente.nombre}" if instalacion.cliente_id else ""
+        return f"{instalacion.get_ambiente_display()}{cliente}"
+
+    def get_alertas(self, obj) -> list[str]:
+        return alertas_de_acceso(obj)
+
+    def validate_donde_vive_la_clave(self, valor):
+        return _sin_secretos(valor)
+
+    def validate_descripcion(self, valor):
+        return _sin_secretos(valor)
+
+    def validate_usuario(self, valor):
+        return _sin_secretos(valor)

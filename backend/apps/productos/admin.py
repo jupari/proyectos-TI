@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    Acceso,
     Cliente,
     ContactoProducto,
     DocumentoProducto,
@@ -63,3 +64,10 @@ class InstalacionAdmin(admin.ModelAdmin):
 class ContactoProductoAdmin(admin.ModelAdmin):
     list_display = ["producto", "rol", "nombre"]
     search_fields = ["producto__nombre", "nombre"]
+
+
+@admin.register(Acceso)
+class AccesoAdmin(admin.ModelAdmin):
+    list_display = ["instalacion", "tipo", "usuario", "responsable", "ultima_rotacion", "vence_en"]
+    list_filter = ["tipo"]
+    search_fields = ["usuario", "instalacion__producto__nombre"]

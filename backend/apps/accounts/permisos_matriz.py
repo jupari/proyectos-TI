@@ -23,6 +23,7 @@ MODELOS_POR_RECURSO = {
         "productos.VersionProducto",
         "productos.Instalacion",
         "productos.ContactoProducto",
+        "productos.Acceso",
     ],
     "fases_hitos_rubros": [
         "proyectos.FaseProyecto",

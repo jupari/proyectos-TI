@@ -1,3 +1,6 @@
+import datetime
+import re
+
 from django.db import IntegrityError, transaction
 
 from apps.core.choices import CicloVidaProducto, EstadoProyecto
@@ -74,3 +77,43 @@ def sincronizar_version_actual(producto):
     if ultima is not None and producto.version_actual != ultima.version:
         Producto.objects.filter(pk=producto.pk).update(version_actual=ultima.version)
         producto.version_actual = ultima.version
+
+
+# --- Accesos (fase 16, parte 5) -------------------------------------------------------
+
+DIAS_AVISO_VENCIMIENTO = 30
+DIAS_SIN_ROTAR = 365
+
+ALERTA_VENCIDO = "vencido"
+ALERTA_POR_VENCER = "por_vencer"
+ALERTA_SIN_ROTAR = "sin_rotar"
+ALERTA_SIN_RESPONSABLE = "sin_responsable"
+
+# «clave: abc», «password=abc», «contraseña : abc», «token: abc»… (la palabra sola no es un secreto)
+_PARECE_SECRETO = re.compile(
+    r"(contrase(?:ñ|n)a|clave|password|passwd|pwd|token|secret(?:o)?|api[_ -]?key)\s*[:=]\s*\S+",
+    re.IGNORECASE,
+)
+
+
+def parece_contener_un_secreto(texto):
+    """Heurística barata para frenar el error más común: escribir la clave en lugar de dónde está.
+    No reemplaza el cuidado de quien escribe; solo evita el descuido evidente."""
+    return bool(texto and _PARECE_SECRETO.search(texto))
+
+
+def alertas_de_acceso(acceso, hoy=None):
+    hoy = hoy or datetime.date.today()
+    alertas = []
+    if acceso.vence_en is not None:
+        dias = (acceso.vence_en - hoy).days
+        if dias < 0:
+            alertas.append(ALERTA_VENCIDO)
+        elif dias <= DIAS_AVISO_VENCIMIENTO:
+            alertas.append(ALERTA_POR_VENCER)
+    rotacion = acceso.ultima_rotacion
+    if rotacion is None or (hoy - rotacion).days > DIAS_SIN_ROTAR:
+        alertas.append(ALERTA_SIN_ROTAR)
+    if acceso.responsable_id is None:
+        alertas.append(ALERTA_SIN_RESPONSABLE)
+    return alertas

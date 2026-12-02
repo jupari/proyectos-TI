@@ -1,6 +1,7 @@
 import datetime
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import FileResponse, HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -20,6 +21,7 @@ from .documentacion import (
 )
 from .excel import excel_de_historia
 from .filters import (
+    FiltroAcceso,
     FiltroCliente,
     FiltroContactoProducto,
     FiltroDocumentoProducto,
@@ -31,6 +33,7 @@ from .filters import (
 )
 from .historia import historia_horas
 from .models import (
+    Acceso,
     Cliente,
     ContactoProducto,
     DocumentoProducto,
@@ -42,6 +45,7 @@ from .models import (
 )
 from .plantillas import PLANTILLAS, generar_plantilla, tiene_plantilla
 from .serializers import (
+    AccesoSerializer,
     ClienteSerializer,
     ContactoProductoSerializer,
     DocumentoProductoSerializer,
@@ -52,7 +56,7 @@ from .serializers import (
     RepositorioSerializer,
     VersionProductoSerializer,
 )
-from .services import crear_producto, sincronizar_version_actual
+from .services import alertas_de_acceso, crear_producto, sincronizar_version_actual
 
 
 class ProductoViewSet(ViewSetBase):
@@ -294,3 +298,92 @@ class ContactoProductoViewSet(ViewSetBase):
     permission_classes = [PermisoHijoDeProducto]
     filterset_class = FiltroContactoProducto
     ordering_fields = ["orden", "rol"]
+
+
+class PermisoAcceso(BasePermission):
+    """Los accesos revelan cómo está montada la infraestructura y dónde están las claves: los ven y
+    editan solo `ADMIN`, `PMO` y quien lidera o es dueño del producto. Borrar: `ADMIN` y `PMO`."""
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if codigos_roles_de(request.user) & {"ADMIN", "PMO"}:
+            return True
+        if request.method == "DELETE":
+            return False
+        if getattr(view, "action", None) == "create":
+            instalacion = (
+                Instalacion.objects.select_related("producto")
+                .filter(pk=request.data.get("instalacion"))
+                .first()
+            )
+            return instalacion is not None and _es_responsable(request.user, instalacion.producto)
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        if codigos_roles_de(request.user) & {"ADMIN", "PMO"}:
+            return True
+        if request.method == "DELETE":
+            return False
+        return _es_responsable(request.user, obj.instalacion.producto)
+
+
+def _es_responsable(usuario, producto):
+    return usuario.id in (producto.lider_tecnico_id, producto.propietario_id)
+
+
+class AccesoViewSet(ViewSetBase):
+    queryset = Acceso.objects.select_related(
+        "instalacion", "instalacion__producto", "instalacion__cliente", "responsable"
+    )
+    serializer_lectura_class = AccesoSerializer
+    serializer_escritura_class = AccesoSerializer
+    permission_classes = [PermisoAcceso]
+    filterset_class = FiltroAcceso
+    ordering_fields = ["vence_en", "ultima_rotacion", "tipo"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if codigos_roles_de(self.request.user) & {"ADMIN", "PMO"}:
+            return queryset
+        usuario = self.request.user
+        return queryset.filter(
+            Q(instalacion__producto__lider_tecnico=usuario)
+            | Q(instalacion__producto__propietario=usuario)
+        )
+
+    @extend_schema(
+        summary="Accesos con alertas",
+        description="Accesos vencidos, por vencer, sin rotar o sin responsable, agrupados por "
+        "producto. Solo de los productos que el usuario puede ver.",
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=False, methods=["get"])
+    def alertas(self, request):
+        hoy = datetime.date.today()
+        por_alerta = {}
+        por_producto = {}
+        for acceso in self.get_queryset().filter(activo=True):
+            alertas = alertas_de_acceso(acceso, hoy)
+            if not alertas:
+                continue
+            for alerta in alertas:
+                por_alerta[alerta] = por_alerta.get(alerta, 0) + 1
+            producto = acceso.instalacion.producto
+            fila = por_producto.setdefault(
+                producto.id,
+                {
+                    "id": str(producto.id),
+                    "codigo": producto.codigo,
+                    "nombre": producto.nombre,
+                    "accesos": 0,
+                },
+            )
+            fila["accesos"] += 1
+        return Response(
+            {
+                "total": sum(f["accesos"] for f in por_producto.values()),
+                "por_alerta": por_alerta,
+                "productos": sorted(por_producto.values(), key=lambda f: f["codigo"]),
+            }
+        )

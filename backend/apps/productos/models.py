@@ -12,6 +12,7 @@ from apps.core.choices import (
     EstadoProductoCliente,
     ProveedorRepositorio,
     RolRepositorio,
+    TipoAcceso,
     TipoDocumentoProducto,
     TipoProducto,
 )
@@ -271,3 +272,32 @@ class ContactoProducto(ModeloBase):
 
     def __str__(self):
         return f"{self.producto.codigo} · {self.rol}: {self.nombre}"
+
+
+class Acceso(ModeloBase):
+    """Un acceso a una instalación y **dónde vive su clave**. Nunca guarda la clave: ni este modelo
+    tiene un campo para ella, ni la API acepta algo que parezca una (docs/plan/fase-16: «Decisión
+    central: las credenciales»)."""
+
+    instalacion = models.ForeignKey(Instalacion, on_delete=models.CASCADE, related_name="accesos")
+    tipo = models.CharField(max_length=20, choices=TipoAcceso.choices, default=TipoAcceso.SERVIDOR)
+    descripcion = models.CharField(max_length=200, blank=True)
+    usuario = models.CharField(max_length=150)
+    donde_vive_la_clave = models.CharField(max_length=250)
+    responsable = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="accesos_responsable",
+    )
+    ultima_rotacion = models.DateField(null=True, blank=True)
+    vence_en = models.DateField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "acceso"
+        verbose_name_plural = "accesos"
+        ordering = ["instalacion", "tipo", "usuario"]
+
+    def __str__(self):
+        return f"{self.instalacion} · {self.get_tipo_display()} · {self.usuario}"
