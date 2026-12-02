@@ -245,6 +245,17 @@ Los proyectos exponen `producto`, `producto_codigo` y `producto_nombre`.
 | `GET /productos/{id}/historia-horas/` | Historia de horas: `resumen` (planeadas, ejecutadas, construcción, mantenimiento y soporte, % de lo planeado), `por_mes` (continuo, entre el primer y el último mes con horas), `por_proyecto`, `por_recurso` y `por_perfil`. Solo cuentan las horas **aprobadas**. Los valores en dinero vienen en `null` salvo para `ADMIN` y `PMO` (`puede_ver_costos`) |
 | `GET /productos/{id}/historia-horas/exportar/` | El mismo contenido en `.xlsx` (hojas Resumen, Por mes, Por proyecto y Por persona), con las columnas de costo solo para `ADMIN` y `PMO` |
 
+| Método y ruta | Descripción |
+|---|---|
+| `GET /productos/{id}/documentacion/` | Lista de verificación: por tipo de documento, su `nivel` (`obligatorio`, `recomendado` u `opcional`), los documentos vigentes y si está cumplido; y `completitud` (obligatorios cumplidos, porcentaje, faltantes y desactualizados) |
+| `GET /productos/{id}/plantillas-documento/{TIPO}/` | Plantilla Markdown del tipo con los datos del producto. `404` si el tipo no tiene plantilla |
+| `GET/POST /documentos-producto/` | Listado (solo versiones vigentes; `?versiones=todas` para todas; filtros `producto`, `tipo`) y alta. El alta es `multipart/form-data` con `archivo` o `enlace`. Crean `ADMIN`, `PMO` y el líder técnico o propietario del producto |
+| `PATCH /documentos-producto/{id}/` | Edita título, descripción o enlace; el archivo y el tipo no cambian por aquí |
+| `POST /documentos-producto/{id}/nueva-version/` | Sube una versión nueva del archivo (`400` si el documento es un enlace) |
+| `POST /documentos-producto/{id}/marcar-revisado/` | Registra la revisión de hoy y de quién la hizo |
+| `GET /documentos-producto/{id}/descargar/` | Descarga autenticada del archivo (`404` si es un enlace) |
+| `DELETE /documentos-producto/{id}/` | Borrado lógico; solo `ADMIN` y `PMO` |
+
 Las horas desde `Producto.fecha_produccion` se cuentan como mantenimiento y soporte; sin esa fecha, todo es construcción. «Planeadas» es la suma de las asignaciones de los proyectos del producto.
 
 ## 8. Permisos por recurso

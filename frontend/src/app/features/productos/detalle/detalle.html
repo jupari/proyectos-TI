@@ -37,6 +37,10 @@
       <app-historia-horas [productoId]="p.id" />
     }
 
+    @if (pestanaActiva() === 'documentacion') {
+      <app-documentacion-producto [productoId]="p.id" [puedeEditar]="puedeEditarDocumentos()" [puedeBorrar]="puedeBorrarDocumentos()" />
+    }
+
     @if (pestanaActiva() === 'datos') {
     <app-card titulo="Datos generales">
       <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">

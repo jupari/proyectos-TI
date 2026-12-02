@@ -1,0 +1,213 @@
+@if (cargando()) {
+  <div class="h-48 animate-pulse rounded-panel bg-neutro-100"></div>
+} @else if (error()) {
+  <p class="rounded-panel border border-peligro/30 bg-peligro/5 p-4 text-sm text-peligro">
+    No se pudo cargar la documentación.
+  </p>
+} @else if (datos(); as d) {
+  <div class="flex flex-col gap-5">
+    <app-card titulo="Completitud de la hoja de vida">
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <p class="text-2xl font-bold text-primario-900">
+            {{ d.completitud.obligatorios_cumplidos }} de {{ d.completitud.obligatorios_total }}
+            <span class="text-base font-medium text-neutro-500">documentos obligatorios</span>
+          </p>
+          <span class="text-sm text-neutro-500">{{ d.completitud.porcentaje }} %</span>
+        </div>
+        <app-progreso [valor]="d.completitud.porcentaje" class="block" />
+        @if (d.completitud.faltantes.length > 0) {
+          <p class="text-sm text-neutro-600">
+            Faltan: <span class="font-medium">{{ d.completitud.faltantes.join(', ') }}</span>.
+          </p>
+        }
+        @if (d.completitud.desactualizados > 0) {
+          <p class="rounded-panel border border-alerta/30 bg-alerta/5 px-3 py-2 text-sm text-neutro-700">
+            {{ d.completitud.desactualizados }}
+            {{ d.completitud.desactualizados === 1 ? 'documento lleva' : 'documentos llevan' }} más de un año
+            sin revisarse.
+          </p>
+        }
+      </div>
+    </app-card>
+
+    @for (t of d.tipos; track t.tipo) {
+      <section class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              class="inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold"
+              [class]="t.cumplido ? 'bg-exito/10 text-exito' : 'bg-neutro-100 text-neutro-400'"
+              [attr.aria-label]="t.cumplido ? 'Cumplido' : 'Pendiente'"
+              >{{ t.cumplido ? '✓' : '·' }}</span
+            >
+            <h3 class="font-semibold text-neutro-900">{{ t.etiqueta }}</h3>
+            <app-badge
+              [valor]="t.nivel === 'obligatorio' ? 'ALTA' : t.nivel === 'recomendado' ? 'EN_PROGRESO' : 'BAJA'"
+              [etiqueta]="t.nivel === 'obligatorio' ? 'Obligatorio' : t.nivel === 'recomendado' ? 'Recomendado' : 'Opcional'"
+            />
+          </div>
+          <div class="flex gap-2">
+            @if (t.tiene_plantilla) {
+              <app-boton variante="secundario" tamano="sm" (clic)="descargarPlantilla(t)">
+                Bajar plantilla
+              </app-boton>
+            }
+            @if (puedeEditar()) {
+              <app-boton tamano="sm" (clic)="abrirDialogo(t)">+ Agregar</app-boton>
+            }
+          </div>
+        </div>
+
+        @if (t.documentos.length === 0) {
+          <p class="mt-3 text-sm text-neutro-400">
+            {{ t.nivel === 'obligatorio' ? 'Falta este documento.' : 'Todavía no hay documentos de este tipo.' }}
+          </p>
+        } @else {
+          <ul class="mt-3 divide-y divide-neutro-100">
+            @for (doc of t.documentos; track doc.id) {
+              <li class="flex flex-wrap items-start justify-between gap-3 py-2.5 text-sm">
+                <div class="min-w-0">
+                  <p class="font-medium text-neutro-800">
+                    {{ doc.titulo }}
+                    @if (doc.tiene_archivo) {
+                      <span class="ml-1 text-xs font-normal text-neutro-500">v{{ doc.version }}</span>
+                    }
+                  </p>
+                  <p class="text-xs text-neutro-500">
+                    @if (doc.tiene_archivo) {
+                      Archivo · {{ doc.nombre_original }} ({{ tamano(doc.tamano_bytes) }})
+                    } @else {
+                      Enlace
+                    }
+                    ·
+                    @if (doc.revisado_en) {
+                      Revisado el {{ doc.revisado_en | fechaCorta }}
+                      @if (doc.revisado_por_nombre) {
+                        por {{ doc.revisado_por_nombre }}
+                      }
+                    } @else {
+                      Sin revisión registrada
+                    }
+                    @if (doc.desactualizado) {
+                      · <span class="font-medium text-alerta">Más de un año sin revisar</span>
+                    }
+                  </p>
+                  @if (doc.descripcion) {
+                    <p class="mt-1 text-xs text-neutro-600">{{ doc.descripcion }}</p>
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  @if (doc.tiene_archivo) {
+                    <button type="button" class="font-medium text-primario-700 hover:underline" (click)="descargar(doc)">
+                      Descargar
+                    </button>
+                  } @else {
+                    <a
+                      [href]="doc.enlace"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="font-medium text-primario-700 hover:underline"
+                      >Abrir enlace</a
+                    >
+                  }
+                  @if (puedeEditar()) {
+                    <button type="button" class="font-medium text-neutro-700 hover:underline" (click)="marcarRevisado(doc)">
+                      Marcar revisado
+                    </button>
+                    @if (doc.tiene_archivo) {
+                      <label class="cursor-pointer font-medium text-neutro-700 hover:underline">
+                        Nueva versión
+                        <input type="file" class="sr-only" (change)="subirVersion(doc, $event)" />
+                      </label>
+                    }
+                  }
+                  @if (puedeBorrar()) {
+                    <button type="button" class="font-medium text-peligro hover:underline" (click)="quitar(doc)">
+                      Quitar
+                    </button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  </div>
+
+  <app-modal
+    [abierto]="dialogoAbierto()"
+    [titulo]="'Agregar: ' + (tipoElegido()?.etiqueta ?? '')"
+    (cerrar)="cerrarDialogo()"
+  >
+    <div class="flex flex-col gap-4">
+      @if (errorDialogo()) {
+        <p class="rounded-panel border border-peligro/30 bg-peligro/5 px-3 py-2 text-sm text-peligro">
+          {{ errorDialogo() }}
+        </p>
+      }
+      <app-input
+        etiqueta="Título *"
+        [ngModel]="titulo()"
+        (ngModelChange)="titulo.set($event)"
+        name="titulo"
+      />
+      <div class="flex gap-2" role="group" aria-label="Cómo se entrega el documento">
+        <button
+          type="button"
+          class="flex-1 rounded-lg border px-3 py-2 text-sm font-medium"
+          [class]="modo() === 'enlace' ? 'border-primario-600 bg-primario-50 text-primario-800' : 'border-neutro-200 text-neutro-600'"
+          [attr.aria-pressed]="modo() === 'enlace'"
+          (click)="modo.set('enlace')"
+        >
+          Enlace donde ya vive
+        </button>
+        <button
+          type="button"
+          class="flex-1 rounded-lg border px-3 py-2 text-sm font-medium"
+          [class]="modo() === 'archivo' ? 'border-primario-600 bg-primario-50 text-primario-800' : 'border-neutro-200 text-neutro-600'"
+          [attr.aria-pressed]="modo() === 'archivo'"
+          (click)="modo.set('archivo')"
+        >
+          Subir archivo
+        </button>
+      </div>
+      @if (modo() === 'enlace') {
+        <app-input
+          etiqueta="Enlace *"
+          placeholder="https://…"
+          ayuda="Confluence, SharePoint, la wiki del repositorio, etc."
+          [ngModel]="enlace()"
+          (ngModelChange)="enlace.set($event)"
+          name="enlace"
+        />
+      } @else {
+        <div class="flex flex-col gap-1">
+          <label class="text-sm font-medium text-neutro-700" for="archivo-documento">Archivo *</label>
+          <input
+            id="archivo-documento"
+            type="file"
+            class="text-sm text-neutro-700"
+            (change)="alElegirArchivo($event)"
+          />
+          <p class="text-xs text-neutro-500">PDF, Word, Excel, PowerPoint, imágenes, texto o ZIP.</p>
+        </div>
+      }
+      <app-textarea
+        etiqueta="Descripción"
+        [filas]="2"
+        [ngModel]="descripcion()"
+        (ngModelChange)="descripcion.set($event)"
+        name="descripcion"
+      />
+      <p class="text-xs text-neutro-500">
+        No incluya claves ni contraseñas en el documento: indique solo dónde están guardadas.
+      </p>
+      <div class="flex justify-end gap-3">
+        <app-boton variante="secundario" (clic)="cerrarDialogo()">Cancelar</app-boton>
+        <app-boton [cargando]="guardando()" (clic)="guardar()">Guardar</app-boton>
+      </div>
+    </div>
+  </app-modal>
+}

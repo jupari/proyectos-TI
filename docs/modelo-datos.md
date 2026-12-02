@@ -482,6 +482,29 @@ la llave foránea permite sumar proyectos posteriores (mejoras) al mismo product
 `POST /proyectos/{id}/crear-producto/`, que copia nombre, descripción, objetivo (como propósito), área,
 gerente (como propietario) y líder técnico, y deduce el ciclo de vida del estado del proyecto.
 
+### `DocumentoProducto` — documentación de la hoja de vida (fase 3)
+| Campo | Tipo | Notas |
+|-------|------|-------|
+| `producto` | FK | **I** |
+| `tipo` | Char(30) | `MANUAL_TECNICO` \| `ARQUITECTURA_SOFTWARE` \| `ARQUITECTURA_INFRAESTRUCTURA` \| `MANUAL_DESPLIEGUE` \| `MANUAL_OPERACION` \| `MANUAL_USUARIO` \| `ADR` \| `API_MODELO_DATOS` \| `PLAN_PRUEBAS` \| `SEGURIDAD` \| `ACTA_ENTREGA` \| `OTRO` |
+| `titulo`, `descripcion` | Char(250), Text | |
+| `archivo` | FileField | ruta `productos/<producto_id>/<uuid>.<ext>`; vacío si el documento es un enlace |
+| `enlace` | URL(500) | solo `http` o `https`; vacío si hay archivo |
+| `nombre_original`, `mime`, `tamano_bytes`, `hash_sha256` | | del archivo |
+| `version`, `documento_padre`, `es_version_vigente` | | versionado igual que el expediente; un enlace no se versiona |
+| `revisado_en`, `revisado_por` | Date, FK Usuario | última revisión; sin revisar en más de un año se marca como desactualizado |
+
+Reglas:
+- Un documento tiene archivo **o** enlace (al menos uno). El archivo valida extensión y tamaño con los mismos
+  límites del expediente y nunca se expone por su ruta: se descarga por el endpoint autenticado.
+- **Obligatorios** para un producto en producción: manual técnico, arquitectura de software, arquitectura de
+  infraestructura, manual de despliegue y manual de operación y soporte. Recomendados: manual de usuario, ADR, API
+  y modelo de datos, plan de pruebas y acta de entrega. Opcional: seguridad y dependencias (SBOM).
+- La completitud cuenta solo los obligatorios con al menos un documento vigente.
+- Plantillas (`apps/productos/plantillas.py`): manual técnico, arquitectura de software (arc42 y C4), arquitectura
+  de infraestructura, manual de despliegue, manual de operación y soporte (ambos como runbook), manual de usuario,
+  ADR y acta de entrega. Se bajan en Markdown con los datos del producto ya puestos.
+
 **Regla de credenciales (fase 16):** el modelo no tiene campos de clave ni contraseña, ni los tendrá:
 solo se registrará dónde vive cada acceso (ver el plan).
 

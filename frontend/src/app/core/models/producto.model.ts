@@ -141,3 +141,42 @@ export interface HistoriaHoras {
   por_recurso: { id: string; nombre: string; perfil: string; horas: number; costo: number | null }[];
   por_perfil: { perfil: string; horas: number; costo: number | null }[];
 }
+
+export type NivelDocumento = 'obligatorio' | 'recomendado' | 'opcional';
+
+export interface DocumentoProducto {
+  id: string;
+  titulo: string;
+  descripcion: string;
+  enlace: string;
+  tiene_archivo: boolean;
+  nombre_original: string;
+  tamano_bytes: number;
+  version: number;
+  revisado_en: string | null;
+  revisado_por_nombre: string | null;
+  /** Sin revisar en más de un año. */
+  desactualizado: boolean;
+  creado_en: string;
+}
+
+export interface TipoDocumentacion {
+  tipo: string;
+  etiqueta: string;
+  nivel: NivelDocumento;
+  tiene_plantilla: boolean;
+  cumplido: boolean;
+  documentos: DocumentoProducto[];
+}
+
+/** `GET /productos/{id}/documentacion/`: la lista de verificación de la hoja de vida. */
+export interface Documentacion {
+  tipos: TipoDocumentacion[];
+  completitud: {
+    obligatorios_total: number;
+    obligatorios_cumplidos: number;
+    porcentaje: number;
+    faltantes: string[];
+    desactualizados: number;
+  };
+}

@@ -26,11 +26,13 @@ import { Modal } from '../../../shared/ui/modal/modal';
 import { PestanaTab, Tabs } from '../../../shared/ui/tabs/tabs';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ClientesProductoService, ClientesService, ProductosService } from '../data/productos.service';
+import { DocumentacionProducto } from './documentacion/documentacion';
 import { HistoriaHorasProducto } from './historia-horas/historia-horas';
 
 const PESTANAS: PestanaTab[] = [
   { id: 'datos', etiqueta: 'Datos' },
   { id: 'horas', etiqueta: 'Historia de horas' },
+  { id: 'documentacion', etiqueta: 'Documentación' },
 ];
 
 function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
@@ -56,6 +58,7 @@ function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
     Modal,
     Select,
     Tabs,
+    DocumentacionProducto,
     HistoriaHorasProducto,
     EtiquetaEnumPipe,
     FechaCortaPipe,
@@ -85,6 +88,14 @@ export class DetalleProducto {
   protected readonly producto = signal<Producto | null>(null);
 
   protected readonly puedeEditar = computed(() => this.auth.tienePermiso('productos.editar'));
+  /** Quien lidera o es dueño del producto también puede cargar documentación (el servidor lo valida). */
+  protected readonly puedeEditarDocumentos = computed(() => {
+    const usuario = this.auth.usuario();
+    const producto = this.producto();
+    if (this.auth.tienePermiso('productos.editar')) return true;
+    return !!usuario && !!producto && [producto.lider_tecnico, producto.propietario].includes(usuario.id);
+  });
+  protected readonly puedeBorrarDocumentos = computed(() => this.auth.tienePermiso('productos.editar'));
 
   // --- Asociar un cliente ----------------------------------------------------
   protected readonly dialogoAbierto = signal(false);
