@@ -514,6 +514,25 @@ Reglas:
 | `Instalacion` | `producto`, `ambiente` (`DESARROLLO` \| `PRUEBAS` \| `PRODUCCION` \| `RECUPERACION`), `alojamiento` (`PROPIA` \| `CLIENTE` \| `NUBE`), `cliente`, `proveedor`, `region`, `url`, `host`, `version_desplegada`, `fecha_ultimo_despliegue`, `metodo_despliegue`, `responsable`, `acceso_como_llegar`, `notas` | `alojamiento=CLIENTE` exige `cliente`; la `url` no admite credenciales; **no guarda claves** |
 | `ContactoProducto` | `producto`, `rol`, `nombre`, `correo`, `telefono`, `canal`, `orden` | Solo contactos de trabajo; `orden` es el orden de escalamiento (1 primero) |
 
+### `Acceso` — dónde vive cada clave (fase 5)
+| Campo | Tipo | Notas |
+|-------|------|-------|
+| `instalacion` | FK Instalacion | **I**; de ahí sale el producto |
+| `tipo` | Char(20) | `SERVIDOR` \| `BASE_DATOS` \| `PANEL` \| `API` \| `CUENTA_SERVICIO` \| `REPOSITORIO` \| `OTRO` |
+| `descripcion` | Char(200) | para qué sirve |
+| `usuario` | Char(150) | nombre de usuario o cuenta de servicio |
+| `donde_vive_la_clave` | Char(250) | gestor de contraseñas y nombre del elemento, **no la clave** |
+| `responsable` | FK Usuario | null; quién la maneja y la rota |
+| `ultima_rotacion`, `vence_en` | Date | null |
+
+Reglas:
+- **No hay campo de clave** ni lo habrá. `usuario`, `descripcion`, `donde_vive_la_clave`, y en las instalaciones
+  `acceso_como_llegar` y `notas`, rechazan texto con forma de secreto (`clave: …`, `password=…`, `token: …`).
+- **Alertas** calculadas (no se guardan): `vencido` (`vence_en` pasada), `por_vencer` (en 30 días o menos),
+  `sin_rotar` (sin fecha de rotación o con más de 365 días) y `sin_responsable`.
+- **Visibilidad:** solo `ADMIN`, `PMO` y quien lidera o es dueño del producto. Los demás no ven ni los listados
+  (el servidor filtra), porque revelan cómo está montada la infraestructura. Borrar: `ADMIN` y `PMO`.
+
 **Regla de credenciales (fase 16):** el modelo no tiene campos de clave ni contraseña, ni los tendrá:
 solo se registrará dónde vive cada acceso (ver el plan).
 

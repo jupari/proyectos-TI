@@ -266,6 +266,11 @@ Los proyectos exponen `producto`, `producto_codigo` y `producto_nombre`.
 Los cuatro recursos siguen la misma regla de permisos que los documentos: leen todos; crean y editan `ADMIN`,
 `PMO` y el líder técnico o propietario del producto; borran `ADMIN` y `PMO`.
 
+| Método y ruta | Descripción |
+|---|---|
+| `GET/POST /accesos/` · `PATCH/DELETE /accesos/{id}/` | Accesos (filtros `producto`, `instalacion`, `tipo`, `responsable`). Cada uno trae `alertas`. Rechaza texto con forma de clave. Solo ve y edita `ADMIN`, `PMO` y quien lidera o es dueño del producto; borra `ADMIN` y `PMO` |
+| `GET /accesos/alertas/` | Accesos con alertas, `por_alerta` y agrupados por producto, solo de los que el usuario puede ver |
+
 Las horas desde `Producto.fecha_produccion` se cuentan como mantenimiento y soporte; sin esa fecha, todo es construcción. «Planeadas» es la suma de las asignaciones de los proyectos del producto.
 
 ## 8. Permisos por recurso

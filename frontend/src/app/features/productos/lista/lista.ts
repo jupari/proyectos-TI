@@ -9,6 +9,7 @@ import {
   ETIQUETAS_TIPO_PRODUCTO,
   Producto,
   RespuestaPaginada,
+  ResumenAlertasAccesos,
 } from '../../../core/models';
 import { ToastService } from '../../../core/ui/toast.service';
 import { EtiquetaEnumPipe } from '../../../shared/pipes';
@@ -17,7 +18,7 @@ import { Boton } from '../../../shared/ui/boton/boton';
 import { Input } from '../../../shared/ui/input/input';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ColumnaTabla, Tabla } from '../../../shared/ui/tabla/tabla';
-import { ProductosService } from '../data/productos.service';
+import { AccesosService, ProductosService } from '../data/productos.service';
 
 function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
   return Object.entries(etiquetas).map(([valor, etiqueta]) => ({ valor, etiqueta }));
@@ -32,6 +33,7 @@ function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
 })
 export class ListaProductos {
   private readonly productosService = inject(ProductosService);
+  private readonly accesosService = inject(AccesosService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
@@ -66,8 +68,17 @@ export class ListaProductos {
     { clave: 'acciones', titulo: '', alinear: 'derecha' },
   ];
 
+  /** Accesos vencidos o sin responsable; solo para quien puede verlos. */
+  protected readonly alertasAccesos = signal<ResumenAlertasAccesos | null>(null);
+
   constructor() {
     this.cargar();
+    if (this.auth.tienePermiso('productos.accesos')) {
+      this.accesosService.alertas().subscribe({
+        next: (resumen) => this.alertasAccesos.set(resumen),
+        error: () => this.alertasAccesos.set(null),
+      });
+    }
   }
 
   protected cargar(): void {

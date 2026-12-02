@@ -31,10 +31,18 @@
       </div>
     </div>
 
-    <app-tabs [pestanas]="pestanas" [activa]="pestanaActiva()" (cambio)="pestanaActiva.set($event)" />
+    <app-tabs [pestanas]="pestanas()" [activa]="pestanaActiva()" (cambio)="pestanaActiva.set($event)" />
 
     @if (pestanaActiva() === 'horas') {
       <app-historia-horas [productoId]="p.id" />
+    }
+
+    @if (pestanaActiva() === 'accesos' && puedeVerAccesos()) {
+      <app-accesos-producto
+        [productoId]="p.id"
+        [puedeEditar]="puedeEditarDocumentos()"
+        [puedeBorrar]="puedeBorrarDocumentos()"
+      />
     }
 
     @if (pestanaActiva() === 'operacion') {

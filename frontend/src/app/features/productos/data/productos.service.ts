@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { ApiService } from '../../../core/api/api.service';
 import {
+  Acceso,
   Cliente,
   ClienteProducto,
   ContactoProducto,
@@ -14,6 +15,7 @@ import {
   Producto,
   ProductoEscritura,
   Repositorio,
+  ResumenAlertasAccesos,
   VersionProducto,
 } from '../../../core/models';
 
@@ -129,4 +131,13 @@ export class InstalacionesService extends ApiService<Instalacion> {
 @Injectable({ providedIn: 'root' })
 export class ContactosProductoService extends ApiService<ContactoProducto> {
   protected readonly recurso = 'contactos-producto';
+}
+
+@Injectable({ providedIn: 'root' })
+export class AccesosService extends ApiService<Acceso> {
+  protected readonly recurso = 'accesos';
+
+  alertas(): Observable<ResumenAlertasAccesos> {
+    return this.http.get<ResumenAlertasAccesos>(`${environment.apiBaseUrl}/accesos/alertas/`);
+  }
 }

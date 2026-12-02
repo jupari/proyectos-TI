@@ -26,6 +26,7 @@ import { Modal } from '../../../shared/ui/modal/modal';
 import { PestanaTab, Tabs } from '../../../shared/ui/tabs/tabs';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ClientesProductoService, ClientesService, ProductosService } from '../data/productos.service';
+import { AccesosProducto } from './accesos/accesos';
 import { DocumentacionProducto } from './documentacion/documentacion';
 import { HistoriaHorasProducto } from './historia-horas/historia-horas';
 import { OperacionProducto } from './operacion/operacion';
@@ -63,6 +64,7 @@ function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
     DocumentacionProducto,
     HistoriaHorasProducto,
     OperacionProducto,
+    AccesosProducto,
     EtiquetaEnumPipe,
     FechaCortaPipe,
   ],
@@ -82,7 +84,6 @@ export class DetalleProducto {
   protected readonly ETIQUETAS_ESTADO_PROYECTO = ETIQUETAS_ESTADO_PROYECTO;
   protected readonly ETIQUETAS_TIPO_PRODUCTO = ETIQUETAS_TIPO_PRODUCTO;
 
-  protected readonly pestanas = PESTANAS;
   protected readonly pestanaActiva = signal('datos');
 
   private readonly id = this.ruta.snapshot.paramMap.get('id')!;
@@ -99,6 +100,13 @@ export class DetalleProducto {
     return !!usuario && !!producto && [producto.lider_tecnico, producto.propietario].includes(usuario.id);
   });
   protected readonly puedeBorrarDocumentos = computed(() => this.auth.tienePermiso('productos.editar'));
+  /** Los accesos los ven `ADMIN`, `PMO` y quien lidera o es dueño del producto (el servidor lo valida). */
+  protected readonly puedeVerAccesos = computed(
+    () => this.auth.tienePermiso('productos.accesos') || this.puedeEditarDocumentos(),
+  );
+  protected readonly pestanas = computed<PestanaTab[]>(() =>
+    this.puedeVerAccesos() ? [...PESTANAS, { id: 'accesos', etiqueta: 'Accesos' }] : PESTANAS,
+  );
 
   // --- Asociar un cliente ----------------------------------------------------
   protected readonly dialogoAbierto = signal(false);

@@ -1,0 +1,175 @@
+@if (cargando()) {
+  <div class="h-48 animate-pulse rounded-panel bg-neutro-100"></div>
+} @else {
+  <div class="flex flex-col gap-5">
+    <p class="rounded-panel border border-primario-200 bg-primario-50 px-4 py-3 text-sm text-primario-900">
+      <strong>Aquí no se guardan claves.</strong> Se registra <em>dónde</em> está cada una (el nombre del elemento
+      en el gestor de contraseñas del equipo), con qué usuario, quién la maneja y cuándo se rotó o vence.
+    </p>
+
+    @if (conAlertas() > 0) {
+      <p class="rounded-panel border border-alerta/30 bg-alerta/5 px-4 py-3 text-sm text-neutro-700">
+        {{ conAlertas() }} {{ conAlertas() === 1 ? 'acceso necesita' : 'accesos necesitan' }} atención: vencidos, por
+        vencer, sin rotar en más de un año o sin responsable.
+      </p>
+    }
+
+    <app-card titulo="Accesos del producto">
+      @if (puedeEditar()) {
+        <div class="mb-3 flex justify-end">
+          <app-boton tamano="sm" (clic)="abrir()">+ Agregar acceso</app-boton>
+        </div>
+      }
+      @if (accesos().length === 0) {
+        <app-estado-vacio
+          mensaje="Aún no hay accesos registrados. Primero registre dónde está instalado el producto, en «Operación»."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="text-xs uppercase tracking-wide text-neutro-500">
+                <th class="py-2 pr-4 font-semibold">Instalación</th>
+                <th class="py-2 pr-4 font-semibold">Acceso</th>
+                <th class="py-2 pr-4 font-semibold">Usuario</th>
+                <th class="py-2 pr-4 font-semibold">Dónde vive la clave</th>
+                <th class="py-2 pr-4 font-semibold">Responsable</th>
+                <th class="py-2 pr-4 font-semibold">Última rotación</th>
+                <th class="py-2 pr-4 font-semibold">Vence</th>
+                <th class="py-2 pr-4 font-semibold">Estado</th>
+                <th class="py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of accesos(); track a.id) {
+                <tr class="border-t border-neutro-100">
+                  <td class="py-2 pr-4 align-top">{{ a.instalacion_etiqueta }}</td>
+                  <td class="py-2 pr-4 align-top">
+                    {{ a.tipo_etiqueta }}
+                    @if (a.descripcion) {
+                      <span class="block text-xs text-neutro-500">{{ a.descripcion }}</span>
+                    }
+                  </td>
+                  <td class="py-2 pr-4 align-top font-mono text-xs">{{ a.usuario }}</td>
+                  <td class="max-w-64 py-2 pr-4 align-top">{{ a.donde_vive_la_clave }}</td>
+                  <td class="py-2 pr-4 align-top">{{ a.responsable_nombre ?? '—' }}</td>
+                  <td class="py-2 pr-4 align-top">{{ a.ultima_rotacion | fechaCorta }}</td>
+                  <td class="py-2 pr-4 align-top">{{ a.vence_en | fechaCorta }}</td>
+                  <td class="py-2 pr-4 align-top">
+                    @if (a.alertas.length === 0) {
+                      <span class="text-xs text-neutro-400">Al día</span>
+                    } @else {
+                      <div class="flex flex-wrap gap-1">
+                        @for (alerta of a.alertas; track alerta) {
+                          <app-badge [valor]="categoriaAlerta[alerta]" [etiqueta]="ETIQUETAS_ALERTA_ACCESO[alerta]" />
+                        }
+                      </div>
+                    }
+                  </td>
+                  <td class="whitespace-nowrap py-2 text-right align-top">
+                    @if (puedeEditar()) {
+                      <button type="button" class="mr-3 font-medium text-neutro-700 hover:underline" (click)="registrarRotacion(a)">
+                        Rotada hoy
+                      </button>
+                      <button type="button" class="mr-3 font-medium text-primario-700 hover:underline" (click)="abrir(a)">
+                        Editar
+                      </button>
+                    }
+                    @if (puedeBorrar()) {
+                      <button type="button" class="font-medium text-peligro hover:underline" (click)="quitar(a)">
+                        Quitar
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
+  </div>
+
+  <app-modal
+    [abierto]="dialogoAbierto()"
+    [titulo]="editandoId() ? 'Editar acceso' : 'Agregar acceso'"
+    tamano="lg"
+    (cerrar)="cerrar()"
+  >
+    <div class="flex flex-col gap-4">
+      @if (errorDialogo()) {
+        <p class="rounded-panel border border-peligro/30 bg-peligro/5 px-3 py-2 text-sm text-peligro">
+          {{ errorDialogo() }}
+        </p>
+      }
+      <p class="rounded-panel bg-primario-50 px-3 py-2 text-xs text-primario-800">
+        No escriba la clave. Escriba solo el nombre del elemento donde está guardada.
+      </p>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <app-select
+          etiqueta="Instalación *"
+          [opciones]="opcionesInstalacion()"
+          [ngModel]="instalacion()"
+          (ngModelChange)="instalacion.set($event)"
+          name="instalacion"
+        />
+        <app-select
+          etiqueta="Tipo de acceso *"
+          [opciones]="opcionesTipo"
+          [ngModel]="tipo()"
+          (ngModelChange)="tipo.set($event)"
+          name="tipo"
+        />
+        <app-input
+          etiqueta="Usuario *"
+          ayuda="El nombre de usuario o cuenta de servicio."
+          [ngModel]="usuario()"
+          (ngModelChange)="usuario.set($event)"
+          name="usuario"
+        />
+        <app-input
+          etiqueta="Para qué sirve"
+          placeholder="Base de datos principal"
+          [ngModel]="descripcion()"
+          (ngModelChange)="descripcion.set($event)"
+          name="descripcion"
+        />
+      </div>
+      <app-input
+        etiqueta="Dónde vive la clave *"
+        placeholder="Bitwarden · bóveda Infra · «Portal PROD — base de datos»"
+        ayuda="El gestor de contraseñas y el nombre del elemento, no la clave."
+        [ngModel]="dondeVive()"
+        (ngModelChange)="dondeVive.set($event)"
+        name="dondeVive"
+      />
+      <app-select
+        etiqueta="Responsable"
+        ayuda="Quién la maneja y la rota."
+        [opciones]="usuarios()"
+        [limpiable]="true"
+        [ngModel]="responsable()"
+        (ngModelChange)="responsable.set($event)"
+        name="responsable"
+      />
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <app-datepicker
+          etiqueta="Última rotación"
+          [ngModel]="ultimaRotacion()"
+          (ngModelChange)="ultimaRotacion.set($event)"
+          name="ultimaRotacion"
+        />
+        <app-datepicker
+          etiqueta="Vence el"
+          [ngModel]="venceEn()"
+          (ngModelChange)="venceEn.set($event)"
+          name="venceEn"
+        />
+      </div>
+      <div class="flex justify-end gap-3">
+        <app-boton variante="secundario" (clic)="cerrar()">Cancelar</app-boton>
+        <app-boton [cargando]="guardando()" (clic)="guardar()">Guardar</app-boton>
+      </div>
+    </div>
+  </app-modal>
+}

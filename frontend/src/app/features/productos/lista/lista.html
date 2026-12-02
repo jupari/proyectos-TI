@@ -12,6 +12,19 @@
     }
   </div>
 
+  @if (alertasAccesos(); as alertas) {
+    @if (alertas.total > 0) {
+      <div class="rounded-panel border border-alerta/30 bg-alerta/5 px-4 py-3 text-sm text-neutro-700">
+        <strong>{{ alertas.total }} {{ alertas.total === 1 ? 'acceso necesita' : 'accesos necesitan' }} atención</strong>
+        (vencidos, por vencer, sin rotar o sin responsable):
+        @for (p of alertas.productos; track p.id; let ultimo = $last) {
+          <a [routerLink]="['/productos', p.id]" class="font-medium text-primario-700 hover:underline">{{ p.codigo }}</a>
+          ({{ p.accesos }}){{ ultimo ? '.' : ',' }}
+        }
+      </div>
+    }
+  }
+
   <div class="grid grid-cols-1 items-end gap-3 rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta sm:grid-cols-2 lg:grid-cols-5">
     <app-input
       etiqueta="Buscar"

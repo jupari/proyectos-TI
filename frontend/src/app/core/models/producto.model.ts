@@ -263,3 +263,45 @@ export interface ContactoProducto extends ModeloBase {
   canal: string;
   orden: number;
 }
+
+export const ETIQUETAS_TIPO_ACCESO: Record<string, string> = {
+  SERVIDOR: 'Servidor',
+  BASE_DATOS: 'Base de datos',
+  PANEL: 'Panel de administración',
+  API: 'API o servicio externo',
+  CUENTA_SERVICIO: 'Cuenta de servicio',
+  REPOSITORIO: 'Repositorio o registro de imágenes',
+  OTRO: 'Otro',
+};
+
+export type AlertaAcceso = 'vencido' | 'por_vencer' | 'sin_rotar' | 'sin_responsable';
+
+export const ETIQUETAS_ALERTA_ACCESO: Record<AlertaAcceso, string> = {
+  vencido: 'Vencido',
+  por_vencer: 'Vence pronto',
+  sin_rotar: 'Sin rotar',
+  sin_responsable: 'Sin responsable',
+};
+
+/** Un acceso: qué es, con qué usuario y dónde vive la clave. **No tiene campo de clave.** */
+export interface Acceso extends ModeloBase {
+  producto: string;
+  instalacion: string;
+  instalacion_etiqueta: string;
+  tipo: string;
+  tipo_etiqueta: string;
+  descripcion: string;
+  usuario: string;
+  donde_vive_la_clave: string;
+  responsable: string | null;
+  responsable_nombre: string | null;
+  ultima_rotacion: string | null;
+  vence_en: string | null;
+  alertas: AlertaAcceso[];
+}
+
+export interface ResumenAlertasAccesos {
+  total: number;
+  por_alerta: Partial<Record<AlertaAcceso, number>>;
+  productos: { id: string; codigo: string; nombre: string; accesos: number }[];
+}
