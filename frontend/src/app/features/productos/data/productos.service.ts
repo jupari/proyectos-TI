@@ -38,6 +38,20 @@ export class ProductosService extends ApiService<Producto> {
     return this.accionGet<HistoriaHoras>(id, 'historia-horas');
   }
 
+  /** Hoja de vida en PDF; nunca lleva claves. */
+  exportarHojaDeVida(id: string): Observable<Blob> {
+    return this.http.get(`${environment.apiBaseUrl}/productos/${id}/hoja-de-vida/exportar/`, {
+      responseType: 'blob',
+    });
+  }
+
+  /** `catalog-info.yaml` en el formato del catálogo de software de Backstage. */
+  catalogInfo(id: string): Observable<Blob> {
+    return this.http.get(`${environment.apiBaseUrl}/productos/${id}/catalog-info/`, {
+      responseType: 'blob',
+    });
+  }
+
   resumen(): Observable<ResumenProductos> {
     return this.http.get<ResumenProductos>(`${environment.apiBaseUrl}/productos/resumen/`);
   }

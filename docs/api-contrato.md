@@ -285,6 +285,11 @@ Cuando el ciclo de vida de un producto pasa a `PRODUCCION` o `SOPORTE`, los proy
 `python manage.py proponer_productos [--crear] [--incluir-cerrados]` hace lo mismo que los dos últimos
 endpoints desde la consola.
 
+| Método y ruta | Descripción |
+|---|---|
+| `GET /productos/{id}/hoja-de-vida/exportar/` | Hoja de vida en PDF: datos, proyectos, historia de horas, clientes, repositorios, versiones, instalaciones, contactos y documentación. El dinero solo para `ADMIN` y `PMO`; la sección de accesos (dónde vive cada clave) solo para `ADMIN`, `PMO` y quien lidera o es dueño del producto. **Nunca lleva claves** |
+| `GET /productos/{id}/catalog-info/` | `catalog-info.yaml` en el formato del catálogo de software de Backstage (`kind: Component`; `lifecycle` y `type` traducidos; enlaces a repositorios, CI/CD, producción y documentos con enlace). **Nunca incluye accesos** |
+
 Las horas desde `Producto.fecha_produccion` se cuentan como mantenimiento y soporte; sin esa fecha, todo es construcción. «Planeadas» es la suma de las asignaciones de los proyectos del producto.
 
 ## 8. Permisos por recurso

@@ -14,6 +14,7 @@ from apps.core.permissions import EsPmoOAdminOSoloLectura
 from apps.core.roles import codigos_roles_de
 from apps.core.views import ViewSetBase
 
+from .catalogo import generar_catalog_info
 from .documentacion import (
     lista_de_verificacion,
     marcar_revisado,
@@ -43,6 +44,7 @@ from .models import (
     Repositorio,
     VersionProducto,
 )
+from .pdf import generar_pdf_hoja_de_vida
 from .plantillas import PLANTILLAS, generar_plantilla, tiene_plantilla
 from .serializers import (
     AccesoSerializer,
@@ -193,6 +195,43 @@ class ProductoViewSet(ViewSetBase):
         nombre, texto = generar_plantilla(tipo, self.get_object(), datetime.date.today())
         respuesta = HttpResponse(texto, content_type="text/markdown; charset=utf-8")
         respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
+        return respuesta
+
+    @extend_schema(
+        summary="Hoja de vida del producto en PDF",
+        description="Datos, proyectos, historia de horas, clientes, repositorios, versiones, "
+        "instalaciones, contactos y documentación. El dinero solo lo incluye para ADMIN y PMO, "
+        "y los "
+        "accesos (dónde vive cada clave) solo para quien puede verlos. Nunca lleva claves.",
+        responses={(200, "application/pdf"): bytes},
+    )
+    @action(detail=True, methods=["get"], url_path="hoja-de-vida/exportar")
+    def exportar_hoja_de_vida(self, request, pk=None):
+        producto = self.get_object()
+        codigos = codigos_roles_de(request.user)
+        privilegiado = bool(codigos & {"ADMIN", "PMO"})
+        contenido = generar_pdf_hoja_de_vida(
+            producto,
+            con_costos=privilegiado,
+            con_accesos=privilegiado or _es_responsable(request.user, producto),
+        )
+        respuesta = HttpResponse(contenido, content_type="application/pdf")
+        respuesta["Content-Disposition"] = (
+            f'attachment; filename="hoja-de-vida-{producto.codigo}.pdf"'
+        )
+        return respuesta
+
+    @extend_schema(
+        summary="catalog-info.yaml del producto (formato de Backstage)",
+        responses={(200, "text/yaml"): bytes},
+    )
+    @action(detail=True, methods=["get"], url_path="catalog-info")
+    def catalog_info(self, request, pk=None):
+        producto = self.get_object()
+        respuesta = HttpResponse(
+            generar_catalog_info(producto), content_type="text/yaml; charset=utf-8"
+        )
+        respuesta["Content-Disposition"] = 'attachment; filename="catalog-info.yaml"'
         return respuesta
 
     @extend_schema(

@@ -25,6 +25,12 @@
       </div>
       <div class="flex gap-2">
         <app-boton variante="secundario" routerLink="/productos">« Productos</app-boton>
+        <app-boton variante="secundario" [cargando]="exportando() === 'pdf'" (clic)="exportar('pdf')">
+          Hoja de vida (PDF)
+        </app-boton>
+        <app-boton variante="secundario" [cargando]="exportando() === 'yaml'" (clic)="exportar('yaml')">
+          catalog-info.yaml
+        </app-boton>
         @if (puedeEditar()) {
           <app-boton variante="secundario" [routerLink]="['/productos', p.id, 'editar']">Editar</app-boton>
         }

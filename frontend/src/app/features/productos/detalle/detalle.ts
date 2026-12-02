@@ -92,6 +92,32 @@ export class DetalleProducto {
   protected readonly producto = signal<Producto | null>(null);
 
   protected readonly puedeEditar = computed(() => this.auth.tienePermiso('productos.editar'));
+  protected readonly exportando = signal<'pdf' | 'yaml' | null>(null);
+
+  protected exportar(tipo: 'pdf' | 'yaml'): void {
+    const actual = this.producto();
+    if (!actual) return;
+    this.exportando.set(tipo);
+    const peticion =
+      tipo === 'pdf'
+        ? this.productosService.exportarHojaDeVida(actual.id)
+        : this.productosService.catalogInfo(actual.id);
+    peticion.subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = tipo === 'pdf' ? `hoja-de-vida-${actual.codigo}.pdf` : 'catalog-info.yaml';
+        enlace.click();
+        URL.revokeObjectURL(url);
+        this.exportando.set(null);
+      },
+      error: () => {
+        this.exportando.set(null);
+        this.toast.mostrar({ tipo: 'error', mensaje: 'No se pudo generar el archivo.' });
+      },
+    });
+  }
   /** Quien lidera o es dueño del producto también puede cargar documentación (el servidor lo valida). */
   protected readonly puedeEditarDocumentos = computed(() => {
     const usuario = this.auth.usuario();
