@@ -1,7 +1,7 @@
 # Fase 16 — Hoja de vida del producto
 
 **Depende de:** fases 05 (proyectos), 08 (ejecución de horas), 09 (expediente y bitácora) y 14
-(Jira) · **Esfuerzo:** 6-8 sesiones · **Estado:** plan aprobado, sin implementar
+(Jira) · **Esfuerzo:** 6-8 sesiones · **Estado:** plan aprobado; fase 1 en curso
 
 ## Objetivo
 
@@ -33,28 +33,24 @@ estándares; no consulté la web para este plan, así que conviene revisar los e
 
 ## Decisión central: las credenciales
 
-Guardar contraseñas en claro en la base de datos de esta aplicación es el riesgo más grande de esta fase.
-Si alguien accede a la base o a un respaldo, obtiene el acceso a los servidores de **todos los clientes**.
-Además, la bitácora de la aplicación **guarda el antes y el después de cada campo** que se edita
-(`apps/core/signals.py`): un campo de credencial caería en texto claro en la bitácora y en sus respaldos.
+**La aplicación no guarda claves ni contraseñas.** Guardarlas aquí concentraría en un solo lugar el acceso
+a los servidores de todos los clientes: quien llegue a la base o a un respaldo los tendría todos. Además, la
+bitácora guarda el antes y el después de cada campo que se edita (`apps/core/signals.py`), así que una clave
+quedaría escrita en ella.
 
-Por eso el plan tiene dos niveles. **Como hoy no usan un gestor de secretos, se hacen los dos**: el
-nivel 1 para todo acceso, y el nivel 2 para guardar la clave cuando no hay dónde más:
+En su lugar, por cada acceso se guarda **qué es y dónde está**: el sistema (servidor, base de datos, panel),
+el usuario de servicio, **dónde vive la clave** (el gestor de contraseñas o la bóveda que use el equipo, con
+el nombre del elemento o su enlace), el responsable, la última rotación y cuándo vence. Con eso se responde
+«¿dónde está la clave de producción del cliente X y quién la maneja?» sin que la aplicación la contenga.
 
-1. **Por defecto (recomendado): referencia, no secreto.** Por cada acceso se guarda *qué es y dónde está*: el
-   sistema (servidor, base de datos, panel), el usuario de servicio, **el gestor de secretos donde vive la
-   clave** (Bitwarden, 1Password, Azure Key Vault, HashiCorp Vault…) con el enlace o la ruta, quién es el
-   responsable, cuándo se rotó por última vez y cuándo vence. Nunca la clave. Con eso se responde
-   «¿dónde está la clave de producción del cliente X y quién la maneja?», sin concentrar secretos.
-2. **Guardarla cifrada en la aplicación**, porque no hay gestor de secretos. Condiciones, todas
-   obligatorias:
-   - Cifrado en reposo con una llave que vive **fuera de la base** (variable de entorno de Render) y se
-     puede rotar.
-   - Nunca viaja en listados, exportaciones, PDF, Excel ni en la bitácora (el campo se excluye de la auditoría).
-   - Se muestra **enmascarada**; revelarla es una acción aparte, con permiso propio, que exige escribir el
-     motivo, deja una entrada en la bitácora (quién, cuándo, para qué) y la oculta sola a los pocos segundos.
-   - Solo `ADMIN` y quien tenga el permiso `productos.credenciales`.
-   - Alerta de claves sin rotar o vencidas.
+Reglas:
+- La interfaz **no tiene campo de clave**, y el formulario avisa de que no se pegue ninguna.
+- El campo «dónde vive la clave» es texto libre acotado (nombre del elemento o enlace), no un secreto.
+- Alertas de accesos **sin rotar** o **vencidos**, y de accesos sin responsable.
+- Nada de esto sale con valores sensibles en listados, exportaciones, PDF ni Excel.
+- Si más adelante quieren guardar secretos aquí, es una decisión nueva con su propio diseño (cifrado en
+  reposo, llave fuera de la base, revelado auditado); no forma parte de esta fase.
+- Cualquier credencial que ya se haya pegado en un chat o documento se rota de inmediato.
 
 ## Modelo de datos
 
@@ -88,8 +84,8 @@ Entidades nuevas. Todas heredan de `ModeloBase` (borrado lógico y auditoría), 
   cliente** o nube), proveedor y región, URL, host, versión desplegada, fecha del último despliegue,
   método de despliegue, responsable y cómo se llega (VPN, salto, procedimiento).
 - **`Acceso`** (credenciales): instalación, tipo (servidor, base de datos, panel, API, cuenta de servicio),
-  usuario, `gestor_secretos` y `referencia`, responsable, `ultima_rotacion`, `vence_en`. El campo
-  `secreto_cifrado` guarda la clave cifrada (nivel 2).
+  usuario, `donde_vive_la_clave` (nombre del elemento o enlace en el gestor de contraseñas del equipo),
+  responsable, `ultima_rotacion`, `vence_en`. **No hay campo de clave.**
 - **`DocumentoProducto`**: producto, `tipo` (ver abajo), título, versión, **archivo o enlace** externo
   (Confluence, SharePoint, wiki del repositorio), vigente o no, quién lo revisó y cuándo.
   Reutiliza el almacenamiento, la validación y el versionado del expediente (fase 09).
@@ -146,7 +142,7 @@ Se suman a `permisos_ui` y a los roles existentes:
 | `productos.crear` / `productos.editar` | `ADMIN`, `PMO`, `LIDER` del producto |
 | `productos.borrar` | `ADMIN` |
 | `productos.costos` | `ADMIN` y `PMO` (el coordinador de proyectos): ver el costo, no solo las horas |
-| `productos.credenciales` | `ADMIN` y quien este designe, por producto |
+| `productos.accesos` | `ADMIN`, `PMO` y el líder del producto: ver y editar dónde está cada acceso |
 
 ## Fases de entrega
 
@@ -160,10 +156,9 @@ Se suman a `permisos_ui` y a los roles existentes:
    de completitud cambia al cargar un documento.
 4. **Repositorios, versiones e instalaciones.** `Repositorio`, `VersionProducto`, `Instalacion` (incluida la
    infraestructura del cliente) y `ContactoProducto`, con la pestaña de «Dónde está instalado».
-5. **Accesos y credenciales.** Nivel 1 (referencias, responsable, rotación y vencimiento) con alertas de
-   claves vencidas. Nivel 2 (cifrado en la aplicación): llave en el entorno, campo excluido de la
-   bitácora, revelado con motivo y auditoría, y pruebas de que el secreto no sale en ninguna respuesta de la
-   API, exportación ni registro de auditoría.
+5. **Accesos.** Referencias a dónde vive cada clave, responsable, rotación y vencimiento, con alertas de
+   accesos vencidos o sin responsable. *Prueba:* ningún formulario, API ni exportación admite o devuelve un
+   campo de clave.
 6. **Cierre de proyecto y migración de lo existente.** Regla del cierre (primero aviso, luego bloqueo) y un
    comando que propone un producto por cada proyecto en producción o soporte, para que se revise y se
    complete a mano. Tarjeta del Tablero «productos con documentación incompleta».
@@ -175,8 +170,8 @@ Cada fase termina con pruebas, el CI en verde y su actualización de `docs/model
 
 ## Riesgos
 
-- **Credenciales (alto).** Al guardarlas cifradas aquí, esta aplicación pasa a ser un objetivo de ataque:
-  se mitiga con las reglas del nivel 2 y se recomienda adoptar un gestor de secretos más adelante. Hay que rotar de
+- **Credenciales (alto).** Mitigado al no guardarlas: la aplicación solo dice dónde están. Depende de que el
+  equipo tenga un gestor de contraseñas donde vivan; si no lo tiene, conviene adoptar uno. Hay que rotar de
   inmediato cualquier credencial que ya se haya pegado en un chat o en un documento.
 - **Documentos que envejecen.** Se guarda quién revisó cada uno y cuándo, y se avisa de los que no se
   revisan en un año.
@@ -190,13 +185,9 @@ Cada fase termina con pruebas, el CI en verde y su actualización de `docs/model
 
 | # | Pregunta | Decisión |
 |---|---|---|
-| 1 | Credenciales | No hay gestor de secretos: se guardan **referencias y también la clave cifrada** en la aplicación (niveles 1 y 2) |
+| 1 | Credenciales | **No se guardan claves en la aplicación**; solo se registra dónde vive cada una, quién la maneja y cuándo se rota |
 | 2 | Producto frente a proyecto | **Un producto por proyecto** como flujo normal; el modelo admite sumar más proyectos al mismo producto |
 | 3 | Cierre de proyecto | **Avisar primero y bloquear después** |
 | 4 | Documentos | **Ambas cosas**: archivo subido o enlace al sitio donde ya viven |
 | 5 | Clientes | **Se parte de cero**: no hay lista previa |
-| 6 | Costos | Los ven **`ADMIN` y `PMO`** (coordinador de proyectos) |
-
-Las respuestas 1 y 2 eran un «no» a una pregunta con dos opciones; se interpretaron así, y lo que
-quede ambiguo se puede cambiar antes de la fase 1 (el punto 2 sin costo; el 1 define si se hace la fase 5
-completa).
+| 6 | Costos | Los ven **`ADMIN` y `PMO`** (coordinador de proyectos, confirmado) |
