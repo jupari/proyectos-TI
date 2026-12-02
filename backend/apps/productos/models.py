@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -6,9 +8,11 @@ from apps.core.choices import (
     CicloVidaProducto,
     CriticidadProducto,
     EstadoProductoCliente,
+    TipoDocumentoProducto,
     TipoProducto,
 )
 from apps.core.models import ModeloBase
+from apps.core.validators import validar_extension_archivo, validar_tamano_archivo
 
 
 class Producto(ModeloBase):
@@ -104,3 +108,50 @@ class ProductoCliente(ModeloBase):
 
     def __str__(self):
         return f"{self.producto.codigo} · {self.cliente.nombre}"
+
+
+def ruta_archivo_producto(instance, nombre_original):
+    extension = nombre_original.rsplit(".", 1)[-1] if "." in nombre_original else ""
+    return f"productos/{instance.producto_id}/{uuid.uuid4()}.{extension}"
+
+
+class DocumentoProducto(ModeloBase):
+    """Un documento de la hoja de vida: un archivo subido o un enlace al sitio donde ya vive
+    (Confluence, SharePoint, la wiki del repositorio). Un archivo se versiona; un enlace, no."""
+
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="documentos")
+    tipo = models.CharField(max_length=30, choices=TipoDocumentoProducto.choices)
+    titulo = models.CharField(max_length=250)
+    descripcion = models.TextField(blank=True)
+    archivo = models.FileField(
+        upload_to=ruta_archivo_producto,
+        blank=True,
+        validators=[validar_extension_archivo, validar_tamano_archivo],
+    )
+    enlace = models.URLField(max_length=500, blank=True)
+    nombre_original = models.CharField(max_length=250, blank=True)
+    mime = models.CharField(max_length=120, blank=True)
+    tamano_bytes = models.BigIntegerField(default=0)
+    hash_sha256 = models.CharField(max_length=64, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    documento_padre = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="versiones"
+    )
+    es_version_vigente = models.BooleanField(default=True)
+    revisado_en = models.DateField(null=True, blank=True)
+    revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="documentos_producto_revisados",
+    )
+
+    class Meta:
+        verbose_name = "documento del producto"
+        verbose_name_plural = "documentos del producto"
+        ordering = ["producto", "tipo", "-creado_en"]
+        indexes = [models.Index(fields=["producto", "tipo"])]
+
+    def __str__(self):
+        return f"{self.producto.codigo} — {self.titulo} (v{self.version})"

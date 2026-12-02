@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Cliente, Producto, ProductoCliente
+from .models import Cliente, DocumentoProducto, Producto, ProductoCliente
 
 
 @admin.register(Producto)
@@ -21,3 +21,10 @@ class ClienteAdmin(admin.ModelAdmin):
 class ProductoClienteAdmin(admin.ModelAdmin):
     list_display = ["producto", "cliente", "estado", "desde"]
     list_filter = ["estado"]
+
+
+@admin.register(DocumentoProducto)
+class DocumentoProductoAdmin(admin.ModelAdmin):
+    list_display = ["producto", "tipo", "titulo", "version", "es_version_vigente"]
+    list_filter = ["tipo", "es_version_vigente"]
+    search_fields = ["titulo", "producto__nombre"]

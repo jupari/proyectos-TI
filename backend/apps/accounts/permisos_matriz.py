@@ -14,7 +14,12 @@ MODELOS_POR_RECURSO = {
     "usuarios_roles": ["accounts.Usuario", "accounts.RolMeta"],
     "catalogos": ["catalogos.Area", "catalogos.Portafolio", "catalogos.PerfilRecurso"],
     "proyectos": ["proyectos.Proyecto"],
-    "productos": ["productos.Producto", "productos.Cliente", "productos.ProductoCliente"],
+    "productos": [
+        "productos.Producto",
+        "productos.Cliente",
+        "productos.ProductoCliente",
+        "productos.DocumentoProducto",
+    ],
     "fases_hitos_rubros": [
         "proyectos.FaseProyecto",
         "proyectos.Hito",

@@ -184,3 +184,20 @@ class EstadoProductoCliente(models.TextChoices):
     ACTIVO = "ACTIVO", "Activo"
     SUSPENDIDO = "SUSPENDIDO", "Suspendido"
     FINALIZADO = "FINALIZADO", "Finalizado"
+
+
+class TipoDocumentoProducto(models.TextChoices):
+    """Tipos de la hoja de vida del producto (docs/plan/fase-16-hoja-de-vida-producto.md)."""
+
+    MANUAL_TECNICO = "MANUAL_TECNICO", "Manual técnico"
+    ARQUITECTURA_SOFTWARE = "ARQUITECTURA_SOFTWARE", "Arquitectura de software"
+    ARQUITECTURA_INFRAESTRUCTURA = "ARQUITECTURA_INFRAESTRUCTURA", "Arquitectura de infraestructura"
+    MANUAL_DESPLIEGUE = "MANUAL_DESPLIEGUE", "Manual de despliegue"
+    MANUAL_OPERACION = "MANUAL_OPERACION", "Manual de operación y soporte"
+    MANUAL_USUARIO = "MANUAL_USUARIO", "Manual de usuario"
+    ADR = "ADR", "Decisiones de arquitectura (ADR)"
+    API_MODELO_DATOS = "API_MODELO_DATOS", "API y modelo de datos"
+    PLAN_PRUEBAS = "PLAN_PRUEBAS", "Plan de pruebas y resultados"
+    SEGURIDAD = "SEGURIDAD", "Seguridad y dependencias (SBOM)"
+    ACTA_ENTREGA = "ACTA_ENTREGA", "Acta de entrega"
+    OTRO = "OTRO", "Otro"

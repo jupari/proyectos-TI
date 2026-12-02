@@ -1,19 +1,40 @@
+import datetime
+
 from django.db import IntegrityError, transaction
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
 from apps.core.permissions import EsPmoOAdminOSoloLectura
 from apps.core.roles import codigos_roles_de
 from apps.core.views import ViewSetBase
 
+from .documentacion import (
+    lista_de_verificacion,
+    marcar_revisado,
+    nueva_version_documento,
+)
 from .excel import excel_de_historia
-from .filters import FiltroCliente, FiltroProducto, FiltroProductoCliente
+from .filters import (
+    FiltroCliente,
+    FiltroDocumentoProducto,
+    FiltroProducto,
+    FiltroProductoCliente,
+)
 from .historia import historia_horas
-from .models import Cliente, Producto, ProductoCliente
-from .serializers import ClienteSerializer, ProductoClienteSerializer, ProductoSerializer
+from .models import Cliente, DocumentoProducto, Producto, ProductoCliente
+from .plantillas import PLANTILLAS, generar_plantilla, tiene_plantilla
+from .serializers import (
+    ClienteSerializer,
+    DocumentoProductoSerializer,
+    NuevaVersionDocumentoSerializer,
+    ProductoClienteSerializer,
+    ProductoSerializer,
+)
 from .services import crear_producto
 
 
@@ -43,6 +64,29 @@ class ProductoViewSet(ViewSetBase):
     @action(detail=True, methods=["get"], url_path="historia-horas")
     def historia_horas_action(self, request, pk=None):
         return Response(self._historia(request))
+
+    @extend_schema(
+        summary="Lista de verificación de la documentación del producto",
+        description="Por cada tipo de documento: si es obligatorio, recomendado u opcional, qué "
+        "documentos vigentes hay, y la completitud (solo cuentan los obligatorios).",
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["get"])
+    def documentacion(self, request, pk=None):
+        return Response(lista_de_verificacion(self.get_object()))
+
+    @extend_schema(
+        summary="Descarga la plantilla de un tipo de documento, con los datos del producto",
+        responses={(200, "text/markdown"): bytes},
+    )
+    @action(detail=True, methods=["get"], url_path=r"plantillas-documento/(?P<tipo>[A-Z_]+)")
+    def plantilla_documento(self, request, pk=None, tipo=None):
+        if tipo not in PLANTILLAS or not tiene_plantilla(tipo):
+            raise NotFound("Ese tipo de documento no tiene plantilla.")
+        nombre, texto = generar_plantilla(tipo, self.get_object(), datetime.date.today())
+        respuesta = HttpResponse(texto, content_type="text/markdown; charset=utf-8")
+        respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
+        return respuesta
 
     @extend_schema(
         summary="Exporta a Excel la historia de horas del producto",
@@ -92,3 +136,96 @@ class ProductoClienteViewSet(ViewSetBase):
 
     def perform_update(self, serializer):
         self._guardar(serializer)
+
+
+class PermisoDocumentoProducto(BasePermission):
+    """Leer: cualquier autenticado. Crear y editar: `ADMIN`, `PMO` y quien lidera o es dueño del
+    producto. Borrar: `ADMIN` y `PMO`."""
+
+    def _es_responsable(self, usuario, producto):
+        return usuario.id in (producto.lider_tecnico_id, producto.propietario_id)
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        codigos = codigos_roles_de(request.user)
+        if codigos & {"ADMIN", "PMO"}:
+            return True
+        if request.method == "DELETE":
+            return False
+        if getattr(view, "action", None) == "create":
+            producto_id = request.data.get("producto")
+            if not producto_id:
+                return False
+            producto = Producto.objects.filter(pk=producto_id).first()
+            return producto is not None and self._es_responsable(request.user, producto)
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        if codigos_roles_de(request.user) & {"ADMIN", "PMO"}:
+            return True
+        if request.method == "DELETE":
+            return False
+        return self._es_responsable(request.user, obj.producto)
+
+
+class DocumentoProductoViewSet(ViewSetBase):
+    queryset = DocumentoProducto.objects.select_related("producto", "revisado_por")
+    serializer_lectura_class = DocumentoProductoSerializer
+    serializer_escritura_class = DocumentoProductoSerializer
+    permission_classes = [PermisoDocumentoProducto]
+    filterset_class = FiltroDocumentoProducto
+    ordering_fields = ["creado_en", "tipo"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.query_params.get("versiones") != "todas":
+            queryset = queryset.filter(es_version_vigente=True)
+        return queryset
+
+    @extend_schema(
+        summary="Sube una nueva versión del archivo",
+        request=NuevaVersionDocumentoSerializer,
+        responses=DocumentoProductoSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="nueva-version")
+    def nueva_version(self, request, pk=None):
+        documento = self.get_object()
+        if not documento.archivo:
+            raise ValidationError(
+                {"archivo": ["Un documento con enlace no se versiona; edite el enlace."]}
+            )
+        serializer = NuevaVersionDocumentoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        nueva = nueva_version_documento(
+            documento, serializer.validated_data["archivo"], request.user
+        )
+        return Response(
+            DocumentoProductoSerializer(nueva, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(summary="Marca el documento como revisado hoy", request=None)
+    @action(detail=True, methods=["post"], url_path="marcar-revisado")
+    def marcar_revisado_action(self, request, pk=None):
+        documento = marcar_revisado(self.get_object(), request.user)
+        return Response(
+            DocumentoProductoSerializer(documento, context=self.get_serializer_context()).data
+        )
+
+    @extend_schema(summary="Descarga el archivo del documento")
+    @action(detail=True, methods=["get"])
+    def descargar(self, request, pk=None):
+        documento = self.get_object()
+        if not documento.archivo:
+            raise NotFound("Este documento es un enlace, no tiene archivo.")
+        respuesta = FileResponse(
+            documento.archivo.open("rb"),
+            content_type=documento.mime or "application/octet-stream",
+        )
+        respuesta["Content-Disposition"] = f'attachment; filename="{documento.nombre_original}"'
+        return respuesta

@@ -116,9 +116,7 @@ def test_un_cliente_no_se_asocia_dos_veces_al_mismo_producto(roles, cliente):
 
 
 def test_crud_de_clientes_solo_para_admin_y_pmo(roles, cliente):
-    assert (
-        _como(cliente, "LIDER").post("/api/v1/clientes/", {"nombre": "Acme"}).status_code == 403
-    )
+    assert _como(cliente, "LIDER").post("/api/v1/clientes/", {"nombre": "Acme"}).status_code == 403
     creado = _como(cliente, "PMO").post(
         "/api/v1/clientes/", {"nombre": "Acme", "nit": "900123456-1"}, format="json"
     )
@@ -130,7 +128,9 @@ def test_crud_de_clientes_solo_para_admin_y_pmo(roles, cliente):
 
 def test_crear_producto_desde_el_proyecto_lo_enlaza_con_sus_datos(roles, cliente):
     proyecto = ProyectoFactory(
-        nombre="Portal", objetivo="Atender clientes", estado=EstadoProyecto.PRODUCCION_SOPORTE,
+        nombre="Portal",
+        objetivo="Atender clientes",
+        estado=EstadoProyecto.PRODUCCION_SOPORTE,
         en_soporte=True,
     )
     _como(cliente, "PMO")
