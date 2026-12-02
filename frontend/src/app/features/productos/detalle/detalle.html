@@ -1,0 +1,225 @@
+@if (cargando()) {
+  <p class="text-sm text-neutro-500">Cargando…</p>
+} @else if (error() || !producto()) {
+  <p class="rounded-panel border border-peligro/30 bg-peligro/5 p-4 text-sm text-peligro">
+    No se pudo cargar el producto.
+  </p>
+} @else {
+  @let p = producto()!;
+  <div class="flex flex-col gap-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-primario-700">{{ p.codigo }}</p>
+        <h1 class="text-2xl font-bold text-neutro-900">{{ p.nombre }}</h1>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+          <app-badge
+            [valor]="p.ciclo_vida"
+            [etiqueta]="p.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO"
+          />
+          <app-badge
+            [valor]="p.criticidad"
+            [etiqueta]="'Criticidad ' + (p.criticidad | etiquetaEnum: ETIQUETAS_CRITICIDAD_PRODUCTO).toLowerCase()"
+          />
+          <span class="text-sm text-neutro-500">{{ p.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}</span>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <app-boton variante="secundario" routerLink="/productos">« Productos</app-boton>
+        @if (puedeEditar()) {
+          <app-boton variante="secundario" [routerLink]="['/productos', p.id, 'editar']">Editar</app-boton>
+        }
+      </div>
+    </div>
+
+    <app-card titulo="Datos generales">
+      <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <div><dt class="text-neutro-400">Área</dt><dd class="text-neutro-800">{{ p.area_nombre ?? '—' }}</dd></div>
+        <div><dt class="text-neutro-400">Propietario</dt><dd class="text-neutro-800">{{ p.propietario_nombre ?? '—' }}</dd></div>
+        <div><dt class="text-neutro-400">Líder técnico</dt><dd class="text-neutro-800">{{ p.lider_tecnico_nombre ?? '—' }}</dd></div>
+        <div><dt class="text-neutro-400">Versión actual</dt><dd class="text-neutro-800">{{ p.version_actual || '—' }}</dd></div>
+        <div><dt class="text-neutro-400">En producción desde</dt><dd class="text-neutro-800">{{ p.fecha_produccion | fechaCorta }}</dd></div>
+      </dl>
+      @if (p.descripcion) {
+        <p class="mt-4 whitespace-pre-line text-sm text-neutro-700">{{ p.descripcion }}</p>
+      }
+      @if (p.proposito) {
+        <div class="mt-4">
+          <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Propósito</p>
+          <p class="whitespace-pre-line text-sm text-neutro-700">{{ p.proposito }}</p>
+        </div>
+      }
+      @if (p.stack) {
+        <div class="mt-4">
+          <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Tecnologías</p>
+          <p class="whitespace-pre-line text-sm text-neutro-700">{{ p.stack }}</p>
+        </div>
+      }
+      @if (p.sla) {
+        <div class="mt-4">
+          <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Nivel de servicio</p>
+          <p class="whitespace-pre-line text-sm text-neutro-700">{{ p.sla }}</p>
+        </div>
+      }
+    </app-card>
+
+    <app-card titulo="Proyectos que lo construyeron">
+      @if (p.proyectos.length === 0) {
+        <app-estado-vacio mensaje="Ningún proyecto está asociado a este producto todavía." />
+      } @else {
+        <ul class="divide-y divide-neutro-100 text-sm">
+          @for (proyecto of p.proyectos; track proyecto.id) {
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <a [routerLink]="['/proyectos', proyecto.id]" class="font-medium text-primario-700 hover:underline">
+                {{ proyecto.codigo }} — {{ proyecto.nombre }}
+              </a>
+              <app-badge
+                [valor]="proyecto.estado"
+                [etiqueta]="proyecto.estado | etiquetaEnum: ETIQUETAS_ESTADO_PROYECTO"
+              />
+            </li>
+          }
+        </ul>
+      }
+    </app-card>
+
+    <app-card titulo="Clientes que lo usan">
+      @if (puedeEditar()) {
+        <div class="mb-3 flex justify-end">
+          <app-boton tamano="sm" (clic)="abrirDialogo()">+ Asociar cliente</app-boton>
+        </div>
+      }
+      @if (p.clientes.length === 0) {
+        <app-estado-vacio mensaje="Este producto aún no tiene clientes asociados." />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="text-xs uppercase tracking-wide text-neutro-500">
+                <th class="py-2 pr-4 font-semibold">Cliente</th>
+                <th class="py-2 pr-4 font-semibold">Estado</th>
+                <th class="py-2 pr-4 font-semibold">Desde</th>
+                <th class="py-2 pr-4 font-semibold">Versión</th>
+                <th class="py-2 pr-4 font-semibold">Contrato</th>
+                <th class="py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of p.clientes; track c.id) {
+                <tr class="border-t border-neutro-100">
+                  <td class="py-2 pr-4 font-medium text-neutro-800">{{ c.cliente_nombre }}</td>
+                  <td class="py-2 pr-4">
+                    <app-badge
+                      [valor]="c.estado"
+                      [etiqueta]="c.estado | etiquetaEnum: ETIQUETAS_ESTADO_PRODUCTO_CLIENTE"
+                    />
+                  </td>
+                  <td class="py-2 pr-4">{{ c.desde | fechaCorta }}</td>
+                  <td class="py-2 pr-4">{{ c.version_entregada || '—' }}</td>
+                  <td class="py-2 pr-4">{{ c.referencia_contrato || '—' }}</td>
+                  <td class="py-2 text-right">
+                    @if (puedeEditar()) {
+                      <button
+                        type="button"
+                        class="text-sm font-medium text-peligro hover:underline"
+                        (click)="quitarCliente(c.id, c.cliente_nombre)"
+                      >
+                        Quitar
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
+  </div>
+
+  <app-modal [abierto]="dialogoAbierto()" titulo="Asociar cliente" (cerrar)="cerrarDialogo()">
+    <div class="flex flex-col gap-4">
+      @if (errorDialogo()) {
+        <p class="rounded-panel border border-peligro/30 bg-peligro/5 px-3 py-2 text-sm text-peligro">
+          {{ errorDialogo() }}
+        </p>
+      }
+      @if (!crearCliente()) {
+        <app-select
+          etiqueta="Cliente *"
+          placeholder="Elija un cliente"
+          [opciones]="opcionesClientes()"
+          [ngModel]="clienteElegido()"
+          (ngModelChange)="clienteElegido.set($event)"
+          name="clienteElegido"
+        />
+        <button
+          type="button"
+          class="self-start text-sm font-medium text-primario-700 hover:underline"
+          (click)="crearCliente.set(true)"
+        >
+          El cliente no está en la lista: crear uno nuevo
+        </button>
+      } @else {
+        <app-input
+          etiqueta="Nombre del cliente *"
+          [ngModel]="nuevoNombre()"
+          (ngModelChange)="nuevoNombre.set($event)"
+          name="nuevoNombre"
+        />
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <app-input
+            etiqueta="NIT"
+            [ngModel]="nuevoNit()"
+            (ngModelChange)="nuevoNit.set($event)"
+            name="nuevoNit"
+          />
+          <app-input
+            etiqueta="Sector"
+            [ngModel]="nuevoSector()"
+            (ngModelChange)="nuevoSector.set($event)"
+            name="nuevoSector"
+          />
+        </div>
+        <button
+          type="button"
+          class="self-start text-sm font-medium text-primario-700 hover:underline"
+          (click)="crearCliente.set(false)"
+        >
+          Mejor elegir uno existente
+        </button>
+      }
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <app-datepicker
+          etiqueta="Lo usa desde"
+          [ngModel]="clienteDesde()"
+          (ngModelChange)="clienteDesde.set($event)"
+          name="clienteDesde"
+        />
+        <app-input
+          etiqueta="Versión entregada"
+          [ngModel]="clienteVersion()"
+          (ngModelChange)="clienteVersion.set($event)"
+          name="clienteVersion"
+        />
+        <app-input
+          etiqueta="Contrato o licencia"
+          ayuda="Número o referencia; el documento va en la documentación del producto."
+          [ngModel]="clienteContrato()"
+          (ngModelChange)="clienteContrato.set($event)"
+          name="clienteContrato"
+        />
+        <app-select
+          etiqueta="Estado"
+          [opciones]="opcionesEstado"
+          [ngModel]="clienteEstado()"
+          (ngModelChange)="clienteEstado.set($event)"
+          name="clienteEstado"
+        />
+      </div>
+      <div class="flex justify-end gap-3">
+        <app-boton variante="secundario" (clic)="cerrarDialogo()">Cancelar</app-boton>
+        <app-boton [cargando]="guardandoCliente()" (clic)="guardarCliente()">Asociar</app-boton>
+      </div>
+    </div>
+  </app-modal>
+}

@@ -12,6 +12,10 @@ import {
 /** Forma de `ProyectoListaSerializer` (backend): el modelo base más los
  * nombres ya resueltos y un `resumen_ejecucion` reducido para la tabla. */
 export interface ProyectoLista extends Proyecto {
+  /** El producto que deja el proyecto, si ya se creó (fase 16). */
+  producto: string | null;
+  producto_codigo: string | null;
+  producto_nombre: string | null;
   area_nombre: string;
   portafolio_nombre: string | null;
   gerente_nombre: string;

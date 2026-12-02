@@ -15,6 +15,26 @@
           />
           <app-semaforo [valor]="esValorSemaforo(proyecto()!.semaforo)" />
         </div>
+        <p class="mt-2 text-sm text-neutro-600">
+          Producto:
+          @if (proyecto()!.producto) {
+            <a [routerLink]="['/productos', proyecto()!.producto]" class="font-medium text-primario-700 hover:underline">
+              {{ proyecto()!.producto_codigo }} — {{ proyecto()!.producto_nombre }}
+            </a>
+          } @else {
+            <span class="text-neutro-400">aún no tiene</span>
+            @if (puedeCrearProducto()) {
+              <button
+                type="button"
+                class="ml-2 font-medium text-primario-700 hover:underline"
+                [disabled]="creandoProducto()"
+                (click)="crearProducto()"
+              >
+                Crear el producto de este proyecto
+              </button>
+            }
+          }
+        </p>
       </div>
       @if (puedeEditar()) {
         <div class="flex gap-2">

@@ -8,6 +8,7 @@ import {
   EntregableHito,
   FaseProyecto,
   Hito,
+  Producto,
   Proyecto,
   RespuestaPaginada,
   RubroPresupuesto,
@@ -28,6 +29,11 @@ export class ProyectosService extends ApiService<Proyecto> {
 
   listarProyectos(filtros?: FiltrosProyecto): Observable<RespuestaPaginada<ProyectoLista>> {
     return this.listar<ProyectoLista>(filtros as Record<string, string | number | boolean | undefined | null>);
+  }
+
+  /** Crea el producto que deja el proyecto y lo asocia (fase 16). */
+  crearProductoDelProyecto(id: string): Observable<Producto> {
+    return this.accion<Producto>(id, 'crear-producto');
   }
 
   obtenerDetalle(id: string): Observable<ProyectoDetalle> {

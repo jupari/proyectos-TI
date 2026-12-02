@@ -11,6 +11,7 @@ interface MigaPan {
 const ETIQUETAS_SEGMENTO: Record<string, string> = {
   tablero: 'Tablero',
   proyectos: 'Proyectos',
+  productos: 'Productos',
   tareas: 'Tareas',
   ejecucion: 'Ejecución',
   registros: 'Registros',

@@ -15,6 +15,7 @@ export const ITEMS_MENU: ItemMenu[] = [
   { etiqueta: 'Mi trabajo', icono: '🧑‍💻', ruta: '/mi-trabajo' },
   { etiqueta: 'Proyección', icono: '🗓️', ruta: '/tablero/proyeccion' },
   { etiqueta: 'Proyectos', icono: '📁', ruta: '/proyectos' },
+  { etiqueta: 'Productos', icono: '📦', ruta: '/productos', permiso: 'productos.ver' },
   { etiqueta: 'Tareas', icono: '✅', ruta: '/tareas' },
   {
     etiqueta: 'Ejecución',

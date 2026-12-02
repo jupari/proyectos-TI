@@ -1,0 +1,210 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import {
+  ErrorApi,
+  ETIQUETAS_CICLO_VIDA_PRODUCTO,
+  ETIQUETAS_CRITICIDAD_PRODUCTO,
+  ETIQUETAS_ESTADO_PRODUCTO_CLIENTE,
+  ETIQUETAS_ESTADO_PROYECTO,
+  ETIQUETAS_TIPO_PRODUCTO,
+  Producto,
+} from '../../../core/models';
+import { ConfirmacionService } from '../../../core/ui/confirmacion.service';
+import { ToastService } from '../../../core/ui/toast.service';
+import { EtiquetaEnumPipe, FechaCortaPipe } from '../../../shared/pipes';
+import { Badge } from '../../../shared/ui/badge/badge';
+import { Boton } from '../../../shared/ui/boton/boton';
+import { Card } from '../../../shared/ui/card/card';
+import { Datepicker } from '../../../shared/ui/datepicker/datepicker';
+import { EstadoVacio } from '../../../shared/ui/estado-vacio/estado-vacio';
+import { Input } from '../../../shared/ui/input/input';
+import { Modal } from '../../../shared/ui/modal/modal';
+import { OpcionSelect, Select } from '../../../shared/ui/select/select';
+import { ClientesProductoService, ClientesService, ProductosService } from '../data/productos.service';
+
+function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
+  return Object.entries(etiquetas).map(([valor, etiqueta]) => ({ valor, etiqueta }));
+}
+
+/** Ficha del producto: sus datos, los proyectos que lo construyeron y los clientes que lo usan.
+ * Las demás pestañas de la hoja de vida (horas, documentación, instalaciones) llegan en las
+ * siguientes partes de la fase 16. */
+@Component({
+  selector: 'app-detalle-producto',
+  templateUrl: './detalle.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FormsModule,
+    RouterLink,
+    Badge,
+    Boton,
+    Card,
+    Datepicker,
+    EstadoVacio,
+    Input,
+    Modal,
+    Select,
+    EtiquetaEnumPipe,
+    FechaCortaPipe,
+  ],
+})
+export class DetalleProducto {
+  private readonly productosService = inject(ProductosService);
+  private readonly clientesService = inject(ClientesService);
+  private readonly clientesProductoService = inject(ClientesProductoService);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly confirmacion = inject(ConfirmacionService);
+  private readonly ruta = inject(ActivatedRoute);
+
+  protected readonly ETIQUETAS_CICLO_VIDA_PRODUCTO = ETIQUETAS_CICLO_VIDA_PRODUCTO;
+  protected readonly ETIQUETAS_CRITICIDAD_PRODUCTO = ETIQUETAS_CRITICIDAD_PRODUCTO;
+  protected readonly ETIQUETAS_ESTADO_PRODUCTO_CLIENTE = ETIQUETAS_ESTADO_PRODUCTO_CLIENTE;
+  protected readonly ETIQUETAS_ESTADO_PROYECTO = ETIQUETAS_ESTADO_PROYECTO;
+  protected readonly ETIQUETAS_TIPO_PRODUCTO = ETIQUETAS_TIPO_PRODUCTO;
+
+  private readonly id = this.ruta.snapshot.paramMap.get('id')!;
+  protected readonly cargando = signal(true);
+  protected readonly error = signal(false);
+  protected readonly producto = signal<Producto | null>(null);
+
+  protected readonly puedeEditar = computed(() => this.auth.tienePermiso('productos.editar'));
+
+  // --- Asociar un cliente ----------------------------------------------------
+  protected readonly dialogoAbierto = signal(false);
+  protected readonly guardandoCliente = signal(false);
+  protected readonly opcionesClientes = signal<OpcionSelect[]>([]);
+  protected readonly opcionesEstado = opciones(ETIQUETAS_ESTADO_PRODUCTO_CLIENTE);
+  protected readonly clienteElegido = signal<string | null>(null);
+  protected readonly clienteDesde = signal<string | null>(null);
+  protected readonly clienteVersion = signal('');
+  protected readonly clienteContrato = signal('');
+  protected readonly clienteEstado = signal('ACTIVO');
+  protected readonly crearCliente = signal(false);
+  protected readonly nuevoNombre = signal('');
+  protected readonly nuevoNit = signal('');
+  protected readonly nuevoSector = signal('');
+  protected readonly errorDialogo = signal('');
+
+  constructor() {
+    this.cargar();
+  }
+
+  private cargar(): void {
+    this.productosService.obtener(this.id).subscribe({
+      next: (producto) => {
+        this.producto.set(producto);
+        this.cargando.set(false);
+      },
+      error: () => {
+        this.error.set(true);
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  protected abrirDialogo(): void {
+    this.clienteElegido.set(null);
+    this.clienteDesde.set(null);
+    this.clienteVersion.set(this.producto()?.version_actual ?? '');
+    this.clienteContrato.set('');
+    this.clienteEstado.set('ACTIVO');
+    this.crearCliente.set(false);
+    this.nuevoNombre.set('');
+    this.nuevoNit.set('');
+    this.nuevoSector.set('');
+    this.errorDialogo.set('');
+    this.clientesService.listar({ page_size: 200, ordering: 'nombre' }).subscribe((r) => {
+      const ya = new Set(this.producto()?.clientes.map((c) => c.cliente));
+      this.opcionesClientes.set(
+        r.results.filter((c) => !ya.has(c.id)).map((c) => ({ valor: c.id, etiqueta: c.nombre })),
+      );
+    });
+    this.dialogoAbierto.set(true);
+  }
+
+  protected cerrarDialogo(): void {
+    this.dialogoAbierto.set(false);
+  }
+
+  protected guardarCliente(): void {
+    this.errorDialogo.set('');
+    if (this.crearCliente()) {
+      if (!this.nuevoNombre().trim()) {
+        this.errorDialogo.set('Escriba el nombre del cliente.');
+        return;
+      }
+      this.guardandoCliente.set(true);
+      this.clientesService
+        .crear({
+          nombre: this.nuevoNombre().trim(),
+          nit: this.nuevoNit().trim(),
+          sector: this.nuevoSector().trim(),
+        })
+        .subscribe({
+          next: (cliente) => this.asociar(cliente.id),
+          error: (e: unknown) => this.fallo(e, 'No se pudo crear el cliente.'),
+        });
+      return;
+    }
+    const elegido = this.clienteElegido();
+    if (!elegido) {
+      this.errorDialogo.set('Elija un cliente o cree uno nuevo.');
+      return;
+    }
+    this.guardandoCliente.set(true);
+    this.asociar(elegido);
+  }
+
+  private asociar(clienteId: string): void {
+    this.clientesProductoService
+      .crear({
+        producto: this.id,
+        cliente: clienteId,
+        desde: this.clienteDesde(),
+        version_entregada: this.clienteVersion().trim(),
+        referencia_contrato: this.clienteContrato().trim(),
+        estado: this.clienteEstado() as never,
+      })
+      .subscribe({
+        next: () => {
+          this.guardandoCliente.set(false);
+          this.dialogoAbierto.set(false);
+          this.toast.mostrar({ tipo: 'exito', mensaje: 'Cliente asociado al producto.' });
+          this.cargar();
+        },
+        error: (e: unknown) => this.fallo(e, 'No se pudo asociar el cliente.'),
+      });
+  }
+
+  private fallo(error: unknown, mensajePorDefecto: string): void {
+    this.guardandoCliente.set(false);
+    let mensaje = mensajePorDefecto;
+    if (error instanceof HttpErrorResponse) {
+      const cuerpo = error.error as Partial<ErrorApi> | null;
+      const detalles = cuerpo?.error?.detalles;
+      mensaje = (detalles && Object.values(detalles)[0]?.[0]) ?? cuerpo?.error?.mensaje ?? mensaje;
+    }
+    this.errorDialogo.set(mensaje);
+  }
+
+  protected async quitarCliente(idAsociacion: string, nombre: string): Promise<void> {
+    const confirmado = await this.confirmacion.confirmar({
+      titulo: 'Quitar cliente',
+      mensaje: `¿Quitar a «${nombre}» de este producto?`,
+      variante: 'peligro',
+    });
+    if (!confirmado) return;
+    this.clientesProductoService.eliminar(idAsociacion).subscribe({
+      next: () => {
+        this.toast.mostrar({ tipo: 'exito', mensaje: 'Cliente quitado del producto.' });
+        this.cargar();
+      },
+      error: () => this.toast.mostrar({ tipo: 'error', mensaje: 'No se pudo quitar el cliente.' }),
+    });
+  }
+}

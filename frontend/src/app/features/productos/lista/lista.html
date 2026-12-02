@@ -1,0 +1,95 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h1 class="text-2xl font-bold text-neutro-900">Productos</h1>
+      <p class="mt-1 text-sm text-neutro-500">
+        Lo que dejan los proyectos, cada uno con su hoja de vida: quién lo usa, dónde está y qué se
+        invirtió en construirlo.
+      </p>
+    </div>
+    @if (puedeCrear()) {
+      <app-boton routerLink="/productos/nuevo">+ Nuevo producto</app-boton>
+    }
+  </div>
+
+  <div class="grid grid-cols-1 items-end gap-3 rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta sm:grid-cols-2 lg:grid-cols-5">
+    <app-input
+      etiqueta="Buscar"
+      placeholder="Código o nombre…"
+      [ngModel]="busqueda()"
+      (ngModelChange)="busqueda.set($event)"
+      (keydown.enter)="aplicarFiltros()"
+    />
+    <app-select
+      etiqueta="Ciclo de vida"
+      [opciones]="opcionesCicloVida"
+      [limpiable]="true"
+      [ngModel]="cicloVida()"
+      (ngModelChange)="cicloVida.set($event); aplicarFiltros()"
+    />
+    <app-select
+      etiqueta="Tipo"
+      [opciones]="opcionesTipo"
+      [limpiable]="true"
+      [ngModel]="tipo()"
+      (ngModelChange)="tipo.set($event); aplicarFiltros()"
+    />
+    <app-select
+      etiqueta="Criticidad"
+      [opciones]="opcionesCriticidad"
+      [limpiable]="true"
+      [ngModel]="criticidad()"
+      (ngModelChange)="criticidad.set($event); aplicarFiltros()"
+    />
+    <div class="flex justify-end">
+      <app-boton variante="secundario" (clic)="limpiarFiltros()">Limpiar filtros</app-boton>
+    </div>
+  </div>
+
+  <ng-template #colNombre let-fila>
+    <a [routerLink]="['/productos', fila.id]" class="font-medium text-primario-700 hover:underline">
+      {{ fila.nombre }}
+    </a>
+  </ng-template>
+  <ng-template #colTipo let-fila>{{ fila.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}</ng-template>
+  <ng-template #colCiclo let-fila>
+    <app-badge
+      [valor]="fila.ciclo_vida"
+      [etiqueta]="fila.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO"
+    />
+  </ng-template>
+  <ng-template #colCriticidad let-fila>
+    <app-badge
+      [valor]="fila.criticidad"
+      [etiqueta]="fila.criticidad | etiquetaEnum: ETIQUETAS_CRITICIDAD_PRODUCTO"
+    />
+  </ng-template>
+  <ng-template #colVersion let-fila>{{ fila.version_actual || '—' }}</ng-template>
+  <ng-template #colProyectos let-fila>{{ fila.proyectos.length }}</ng-template>
+  <ng-template #colClientes let-fila>{{ fila.clientes.length }}</ng-template>
+  <ng-template #colAcciones let-fila>
+    <a [routerLink]="['/productos', fila.id]" class="text-sm font-medium text-primario-700 hover:text-primario-800 hover:underline">
+      Ver
+    </a>
+  </ng-template>
+
+  <app-tabla
+    [columnas]="[
+      columnas[0],
+      { clave: 'nombre', titulo: 'Producto', plantilla: colNombre },
+      { clave: 'tipo', titulo: 'Tipo', plantilla: colTipo },
+      { clave: 'ciclo_vida', titulo: 'Ciclo de vida', plantilla: colCiclo },
+      { clave: 'criticidad', titulo: 'Criticidad', plantilla: colCriticidad },
+      { clave: 'version_actual', titulo: 'Versión', plantilla: colVersion },
+      { clave: 'proyectos', titulo: 'Proyectos', alinear: 'derecha', plantilla: colProyectos },
+      { clave: 'clientes', titulo: 'Clientes', alinear: 'derecha', plantilla: colClientes },
+      { clave: 'acciones', titulo: '', alinear: 'derecha', plantilla: colAcciones }
+    ]"
+    [filas]="respuesta()?.results ?? []"
+    [cargando]="cargando()"
+    [respuesta]="respuesta()"
+    [paginaActual]="paginaActual()"
+    mensajeVacio="Aún no hay productos. Se crean desde un proyecto o con «Nuevo producto»."
+    (cambioPagina)="alCambiarPagina($event)"
+  />
+</div>

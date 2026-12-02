@@ -1,0 +1,112 @@
+import { ModeloBase } from './comun.model';
+
+export type TipoProducto =
+  | 'APLICACION_WEB'
+  | 'API'
+  | 'MOVIL'
+  | 'INTEGRACION'
+  | 'DATOS'
+  | 'INFRAESTRUCTURA'
+  | 'OTRO';
+
+export type CicloVidaProducto = 'EN_DESARROLLO' | 'PRODUCCION' | 'SOPORTE' | 'DEPRECADO' | 'RETIRADO';
+
+export type CriticidadProducto = 'ALTA' | 'MEDIA' | 'BAJA';
+
+export type EstadoProductoCliente = 'ACTIVO' | 'SUSPENDIDO' | 'FINALIZADO';
+
+export const ETIQUETAS_TIPO_PRODUCTO: Record<TipoProducto, string> = {
+  APLICACION_WEB: 'Aplicación web',
+  API: 'API o servicio',
+  MOVIL: 'Aplicación móvil',
+  INTEGRACION: 'Integración',
+  DATOS: 'Datos o analítica',
+  INFRAESTRUCTURA: 'Infraestructura',
+  OTRO: 'Otro',
+};
+
+export const ETIQUETAS_CICLO_VIDA_PRODUCTO: Record<CicloVidaProducto, string> = {
+  EN_DESARROLLO: 'En desarrollo',
+  PRODUCCION: 'En producción',
+  SOPORTE: 'En soporte',
+  DEPRECADO: 'Deprecado',
+  RETIRADO: 'Retirado',
+};
+
+export const ETIQUETAS_CRITICIDAD_PRODUCTO: Record<CriticidadProducto, string> = {
+  ALTA: 'Alta',
+  MEDIA: 'Media',
+  BAJA: 'Baja',
+};
+
+export const ETIQUETAS_ESTADO_PRODUCTO_CLIENTE: Record<EstadoProductoCliente, string> = {
+  ACTIVO: 'Activo',
+  SUSPENDIDO: 'Suspendido',
+  FINALIZADO: 'Finalizado',
+};
+
+export interface ClienteProducto extends ModeloBase {
+  producto: string;
+  cliente: string;
+  cliente_nombre: string;
+  desde: string | null;
+  version_entregada: string;
+  referencia_contrato: string;
+  estado: EstadoProductoCliente;
+  notas: string;
+}
+
+export interface ProyectoDeProducto {
+  id: string;
+  codigo: string;
+  nombre: string;
+  estado: string;
+}
+
+export interface Producto extends ModeloBase {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  proposito: string;
+  tipo: TipoProducto;
+  ciclo_vida: CicloVidaProducto;
+  criticidad: CriticidadProducto;
+  area: string | null;
+  area_nombre: string | null;
+  propietario: string | null;
+  propietario_nombre: string | null;
+  lider_tecnico: string | null;
+  lider_tecnico_nombre: string | null;
+  version_actual: string;
+  fecha_produccion: string | null;
+  stack: string;
+  sla: string;
+  proyectos: ProyectoDeProducto[];
+  clientes: ClienteProducto[];
+}
+
+/** Cuerpo de escritura: sin `codigo` (lo genera el servidor). */
+export interface ProductoEscritura {
+  nombre: string;
+  descripcion: string;
+  proposito: string;
+  tipo: string;
+  ciclo_vida: string;
+  criticidad: string;
+  area: string | null;
+  propietario: string | null;
+  lider_tecnico: string | null;
+  version_actual: string;
+  fecha_produccion: string | null;
+  stack: string;
+  sla: string;
+}
+
+export interface Cliente extends ModeloBase {
+  nombre: string;
+  nit: string;
+  sector: string;
+  contacto_nombre: string;
+  contacto_correo: string;
+  contacto_telefono: string;
+}

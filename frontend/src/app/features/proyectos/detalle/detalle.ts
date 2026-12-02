@@ -151,6 +151,30 @@ export class DetalleProyecto {
   protected readonly pestanaActiva = signal('resumen');
 
   protected readonly puedeEditar = computed(() => this.auth.tienePermiso('proyectos.editar'));
+  protected readonly puedeCrearProducto = computed(() => this.auth.tienePermiso('productos.crear'));
+  protected readonly creandoProducto = signal(false);
+
+  protected crearProducto(): void {
+    const actual = this.proyecto();
+    if (!actual) return;
+    this.creandoProducto.set(true);
+    this.proyectosService.crearProductoDelProyecto(actual.id).subscribe({
+      next: (producto) => {
+        this.creandoProducto.set(false);
+        this.proyecto.set({
+          ...actual,
+          producto: producto.id,
+          producto_codigo: producto.codigo,
+          producto_nombre: producto.nombre,
+        });
+        this.toast.mostrar({ tipo: 'exito', mensaje: `Producto ${producto.codigo} creado.` });
+      },
+      error: () => {
+        this.creandoProducto.set(false);
+        this.toast.mostrar({ tipo: 'error', mensaje: 'No se pudo crear el producto.' });
+      },
+    });
+  }
 
   protected readonly dialogoEstadoAbierto = signal(false);
   protected readonly estadoSeleccionado = signal<string | null>(null);

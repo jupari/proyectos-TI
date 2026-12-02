@@ -3,6 +3,7 @@ export * from './comun.model';
 export * from './ejecucion.model';
 export * from './enums';
 export * from './expediente.model';
+export * from './producto.model';
 export * from './proyecto.model';
 export * from './recurso.model';
 export * from './seguimiento.model';

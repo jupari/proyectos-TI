@@ -48,6 +48,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/proyectos/proyectos.routes').then((m) => m.proyectosRoutes),
       },
       {
+        path: 'productos',
+        loadChildren: () => import('./features/productos/productos.routes').then((m) => m.productosRoutes),
+        canActivate: [permisoGuard('productos.ver')],
+      },
+      {
         path: 'tareas',
         loadChildren: () => import('./features/tareas/tareas.routes').then((m) => m.tareasRoutes),
       },

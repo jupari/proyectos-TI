@@ -1,0 +1,139 @@
+<div class="mx-auto flex max-w-3xl flex-col gap-6">
+  <h1 class="text-2xl font-bold text-neutro-900">
+    {{ esEdicion() ? 'Editar producto' : 'Nuevo producto' }}
+  </h1>
+
+  @if (mensajeError()) {
+    <div class="rounded-panel border border-peligro/30 bg-peligro/5 px-4 py-3 text-sm text-peligro">
+      {{ mensajeError() }}
+    </div>
+  }
+
+  @if (cargandoDetalle()) {
+    <p class="text-sm text-neutro-500">Cargando…</p>
+  } @else {
+    <form class="flex flex-col gap-5" (ngSubmit)="guardar()">
+      <section class="flex flex-col gap-4 rounded-panel border border-neutro-200 bg-surface p-5 shadow-tarjeta">
+        <h2 class="border-b border-primario-100 pb-2 text-sm font-semibold uppercase tracking-wide text-primario-800">Identificación</h2>
+        <app-input
+          etiqueta="Nombre *"
+          [ngModel]="nombre()"
+          (ngModelChange)="nombre.set($event)"
+          [error]="erroresPorCampo()['nombre']?.[0] ?? ''"
+          name="nombre"
+        />
+        <app-textarea
+          etiqueta="Descripción"
+          [filas]="3"
+          [ngModel]="descripcion()"
+          (ngModelChange)="descripcion.set($event)"
+          name="descripcion"
+        />
+        <app-textarea
+          etiqueta="Propósito"
+          ayuda="Qué problema resuelve y para quién."
+          [filas]="3"
+          [ngModel]="proposito()"
+          (ngModelChange)="proposito.set($event)"
+          name="proposito"
+        />
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <app-select
+            etiqueta="Tipo *"
+            [opciones]="opcionesTipo"
+            [ngModel]="tipo()"
+            (ngModelChange)="tipo.set($event)"
+            name="tipo"
+          />
+          <app-select
+            etiqueta="Ciclo de vida *"
+            [opciones]="opcionesCicloVida"
+            [ngModel]="cicloVida()"
+            (ngModelChange)="cicloVida.set($event)"
+            name="cicloVida"
+          />
+          <app-select
+            etiqueta="Criticidad *"
+            [opciones]="opcionesCriticidad"
+            [ngModel]="criticidad()"
+            (ngModelChange)="criticidad.set($event)"
+            name="criticidad"
+          />
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-4 rounded-panel border border-neutro-200 bg-surface p-5 shadow-tarjeta">
+        <h2 class="border-b border-primario-100 pb-2 text-sm font-semibold uppercase tracking-wide text-primario-800">Responsables</h2>
+        <app-select
+          etiqueta="Área"
+          [opciones]="opcionesAreas()"
+          [limpiable]="true"
+          [ngModel]="area()"
+          (ngModelChange)="area.set($event)"
+          name="area"
+        />
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <app-select
+            etiqueta="Propietario"
+            ayuda="Dueño del producto en el negocio."
+            [opciones]="opcionesUsuarios()"
+            [limpiable]="true"
+            [ngModel]="propietario()"
+            (ngModelChange)="propietario.set($event)"
+            name="propietario"
+          />
+          <app-select
+            etiqueta="Líder técnico"
+            [opciones]="opcionesUsuarios()"
+            [limpiable]="true"
+            [ngModel]="liderTecnico()"
+            (ngModelChange)="liderTecnico.set($event)"
+            name="liderTecnico"
+          />
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-4 rounded-panel border border-neutro-200 bg-surface p-5 shadow-tarjeta">
+        <h2 class="border-b border-primario-100 pb-2 text-sm font-semibold uppercase tracking-wide text-primario-800">Versión y operación</h2>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <app-input
+            etiqueta="Versión actual"
+            placeholder="Por ejemplo, 1.4.2"
+            [ngModel]="versionActual()"
+            (ngModelChange)="versionActual.set($event)"
+            name="versionActual"
+          />
+          <app-datepicker
+            etiqueta="En producción desde"
+            [ngModel]="fechaProduccion()"
+            (ngModelChange)="fechaProduccion.set($event)"
+            name="fechaProduccion"
+          />
+        </div>
+        <app-textarea
+          etiqueta="Tecnologías"
+          ayuda="Lenguajes, frameworks, base de datos."
+          [filas]="3"
+          [ngModel]="stack()"
+          (ngModelChange)="stack.set($event)"
+          name="stack"
+        />
+        <app-textarea
+          etiqueta="Nivel de servicio (SLA)"
+          ayuda="Horario de soporte y tiempos de respuesta."
+          [filas]="3"
+          [ngModel]="sla()"
+          (ngModelChange)="sla.set($event)"
+          name="sla"
+        />
+      </section>
+
+      <div class="flex justify-end gap-3">
+        <app-boton variante="secundario" (clic)="cancelar()">Cancelar</app-boton>
+        <app-boton tipo="submit" [cargando]="guardando()">
+          {{ esEdicion() ? 'Guardar cambios' : 'Crear producto' }}
+        </app-boton>
+      </div>
+    </form>
+  }
+</div>
