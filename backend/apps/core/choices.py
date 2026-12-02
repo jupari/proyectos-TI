@@ -201,3 +201,33 @@ class TipoDocumentoProducto(models.TextChoices):
     SEGURIDAD = "SEGURIDAD", "Seguridad y dependencias (SBOM)"
     ACTA_ENTREGA = "ACTA_ENTREGA", "Acta de entrega"
     OTRO = "OTRO", "Otro"
+
+
+class ProveedorRepositorio(models.TextChoices):
+    GITHUB = "GITHUB", "GitHub"
+    GITLAB = "GITLAB", "GitLab"
+    AZURE_DEVOPS = "AZURE_DEVOPS", "Azure DevOps"
+    BITBUCKET = "BITBUCKET", "Bitbucket"
+    OTRO = "OTRO", "Otro"
+
+
+class RolRepositorio(models.TextChoices):
+    BACKEND = "BACKEND", "Backend"
+    FRONTEND = "FRONTEND", "Frontend"
+    MOVIL = "MOVIL", "Móvil"
+    INFRAESTRUCTURA = "INFRAESTRUCTURA", "Infraestructura como código"
+    DOCUMENTACION = "DOCUMENTACION", "Documentación"
+    OTRO = "OTRO", "Otro"
+
+
+class AmbienteInstalacion(models.TextChoices):
+    DESARROLLO = "DESARROLLO", "Desarrollo"
+    PRUEBAS = "PRUEBAS", "Pruebas"
+    PRODUCCION = "PRODUCCION", "Producción"
+    RECUPERACION = "RECUPERACION", "Recuperación"
+
+
+class AlojamientoInstalacion(models.TextChoices):
+    PROPIA = "PROPIA", "Infraestructura propia"
+    CLIENTE = "CLIENTE", "Infraestructura del cliente"
+    NUBE = "NUBE", "Nube"

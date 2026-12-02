@@ -1,6 +1,15 @@
 from django.contrib import admin
 
-from .models import Cliente, DocumentoProducto, Producto, ProductoCliente
+from .models import (
+    Cliente,
+    ContactoProducto,
+    DocumentoProducto,
+    Instalacion,
+    Producto,
+    ProductoCliente,
+    Repositorio,
+    VersionProducto,
+)
 
 
 @admin.register(Producto)
@@ -28,3 +37,29 @@ class DocumentoProductoAdmin(admin.ModelAdmin):
     list_display = ["producto", "tipo", "titulo", "version", "es_version_vigente"]
     list_filter = ["tipo", "es_version_vigente"]
     search_fields = ["titulo", "producto__nombre"]
+
+
+@admin.register(Repositorio)
+class RepositorioAdmin(admin.ModelAdmin):
+    list_display = ["producto", "nombre", "rol", "proveedor"]
+    list_filter = ["rol", "proveedor"]
+    search_fields = ["nombre", "producto__nombre"]
+
+
+@admin.register(VersionProducto)
+class VersionProductoAdmin(admin.ModelAdmin):
+    list_display = ["producto", "version", "fecha"]
+    search_fields = ["producto__nombre", "version"]
+
+
+@admin.register(Instalacion)
+class InstalacionAdmin(admin.ModelAdmin):
+    list_display = ["producto", "ambiente", "alojamiento", "cliente", "version_desplegada"]
+    list_filter = ["ambiente", "alojamiento"]
+    search_fields = ["producto__nombre", "cliente__nombre"]
+
+
+@admin.register(ContactoProducto)
+class ContactoProductoAdmin(admin.ModelAdmin):
+    list_display = ["producto", "rol", "nombre"]
+    search_fields = ["producto__nombre", "nombre"]

@@ -1,10 +1,21 @@
+from urllib.parse import urlsplit
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from apps.core.exceptions import ErrorArchivo
 from apps.core.validators import validar_extension_archivo, validar_tamano_archivo
 
-from .models import Cliente, DocumentoProducto, Producto, ProductoCliente
+from .models import (
+    Cliente,
+    ContactoProducto,
+    DocumentoProducto,
+    Instalacion,
+    Producto,
+    ProductoCliente,
+    Repositorio,
+    VersionProducto,
+)
 
 
 class ClienteSerializer(serializers.ModelSerializer):
@@ -193,3 +204,136 @@ class NuevaVersionDocumentoSerializer(serializers.Serializer):
 
     def validate_archivo(self, archivo):
         return _validar_tamano(archivo)
+
+
+def _sin_credenciales(url):
+    """Una URL no debe llevar usuario ni clave (`https://usuario:clave@sitio`): se guardaría
+    en claro y quedaría en la bitácora."""
+    if url and urlsplit(url).username is not None:
+        raise serializers.ValidationError(
+            "La dirección no debe incluir usuario ni clave; los accesos se registran aparte."
+        )
+    return url
+
+
+class RepositorioSerializer(serializers.ModelSerializer):
+    proveedor_etiqueta = serializers.CharField(source="get_proveedor_display", read_only=True)
+    rol_etiqueta = serializers.CharField(source="get_rol_display", read_only=True)
+
+    class Meta:
+        model = Repositorio
+        fields = [
+            "id",
+            "producto",
+            "nombre",
+            "proveedor",
+            "proveedor_etiqueta",
+            "rol",
+            "rol_etiqueta",
+            "url",
+            "rama_produccion",
+            "url_ci",
+            "notas",
+            "activo",
+        ]
+
+    def validate_url(self, valor):
+        return _sin_credenciales(valor)
+
+    def validate_url_ci(self, valor):
+        return _sin_credenciales(valor)
+
+
+class VersionProductoSerializer(serializers.ModelSerializer):
+    proyecto_codigo = serializers.CharField(source="proyecto.codigo", read_only=True, default=None)
+
+    class Meta:
+        model = VersionProducto
+        fields = [
+            "id",
+            "producto",
+            "version",
+            "fecha",
+            "notas",
+            "proyecto",
+            "proyecto_codigo",
+            "activo",
+        ]
+
+    def validate(self, attrs):
+        proyecto = attrs.get("proyecto")
+        producto = attrs.get("producto") or (self.instance.producto if self.instance else None)
+        if proyecto and producto and proyecto.producto_id != producto.id:
+            raise serializers.ValidationError(
+                {"proyecto": ["El proyecto no pertenece a este producto."]}
+            )
+        existentes = VersionProducto.objects.filter(
+            producto=producto, version=attrs.get("version", getattr(self.instance, "version", None))
+        )
+        if self.instance:
+            existentes = existentes.exclude(pk=self.instance.pk)
+        if existentes.exists():
+            raise serializers.ValidationError({"version": ["Esa versión ya está registrada."]})
+        return attrs
+
+
+class InstalacionSerializer(serializers.ModelSerializer):
+    ambiente_etiqueta = serializers.CharField(source="get_ambiente_display", read_only=True)
+    alojamiento_etiqueta = serializers.CharField(source="get_alojamiento_display", read_only=True)
+    cliente_nombre = serializers.CharField(source="cliente.nombre", read_only=True, default=None)
+    responsable_nombre = serializers.CharField(
+        source="responsable.nombre_completo", read_only=True, default=None
+    )
+
+    class Meta:
+        model = Instalacion
+        fields = [
+            "id",
+            "producto",
+            "ambiente",
+            "ambiente_etiqueta",
+            "alojamiento",
+            "alojamiento_etiqueta",
+            "cliente",
+            "cliente_nombre",
+            "proveedor",
+            "region",
+            "url",
+            "host",
+            "version_desplegada",
+            "fecha_ultimo_despliegue",
+            "metodo_despliegue",
+            "responsable",
+            "responsable_nombre",
+            "acceso_como_llegar",
+            "notas",
+            "activo",
+        ]
+
+    def validate_url(self, valor):
+        return _sin_credenciales(valor)
+
+    def validate(self, attrs):
+        alojamiento = attrs.get("alojamiento", getattr(self.instance, "alojamiento", None))
+        cliente = attrs.get("cliente", getattr(self.instance, "cliente", None))
+        if alojamiento == "CLIENTE" and cliente is None:
+            raise serializers.ValidationError(
+                {"cliente": ["Indique el cliente en cuya infraestructura está instalado."]}
+            )
+        return attrs
+
+
+class ContactoProductoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactoProducto
+        fields = [
+            "id",
+            "producto",
+            "rol",
+            "nombre",
+            "correo",
+            "telefono",
+            "canal",
+            "orden",
+            "activo",
+        ]

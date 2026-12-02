@@ -21,21 +21,38 @@ from .documentacion import (
 from .excel import excel_de_historia
 from .filters import (
     FiltroCliente,
+    FiltroContactoProducto,
     FiltroDocumentoProducto,
+    FiltroInstalacion,
     FiltroProducto,
     FiltroProductoCliente,
+    FiltroRepositorio,
+    FiltroVersionProducto,
 )
 from .historia import historia_horas
-from .models import Cliente, DocumentoProducto, Producto, ProductoCliente
+from .models import (
+    Cliente,
+    ContactoProducto,
+    DocumentoProducto,
+    Instalacion,
+    Producto,
+    ProductoCliente,
+    Repositorio,
+    VersionProducto,
+)
 from .plantillas import PLANTILLAS, generar_plantilla, tiene_plantilla
 from .serializers import (
     ClienteSerializer,
+    ContactoProductoSerializer,
     DocumentoProductoSerializer,
+    InstalacionSerializer,
     NuevaVersionDocumentoSerializer,
     ProductoClienteSerializer,
     ProductoSerializer,
+    RepositorioSerializer,
+    VersionProductoSerializer,
 )
-from .services import crear_producto
+from .services import crear_producto, sincronizar_version_actual
 
 
 class ProductoViewSet(ViewSetBase):
@@ -138,7 +155,7 @@ class ProductoClienteViewSet(ViewSetBase):
         self._guardar(serializer)
 
 
-class PermisoDocumentoProducto(BasePermission):
+class PermisoHijoDeProducto(BasePermission):
     """Leer: cualquier autenticado. Crear y editar: `ADMIN`, `PMO` y quien lidera o es dueño del
     producto. Borrar: `ADMIN` y `PMO`."""
 
@@ -177,7 +194,7 @@ class DocumentoProductoViewSet(ViewSetBase):
     queryset = DocumentoProducto.objects.select_related("producto", "revisado_por")
     serializer_lectura_class = DocumentoProductoSerializer
     serializer_escritura_class = DocumentoProductoSerializer
-    permission_classes = [PermisoDocumentoProducto]
+    permission_classes = [PermisoHijoDeProducto]
     filterset_class = FiltroDocumentoProducto
     ordering_fields = ["creado_en", "tipo"]
 
@@ -229,3 +246,51 @@ class DocumentoProductoViewSet(ViewSetBase):
         )
         respuesta["Content-Disposition"] = f'attachment; filename="{documento.nombre_original}"'
         return respuesta
+
+
+class RepositorioViewSet(ViewSetBase):
+    queryset = Repositorio.objects.select_related("producto")
+    serializer_lectura_class = RepositorioSerializer
+    serializer_escritura_class = RepositorioSerializer
+    permission_classes = [PermisoHijoDeProducto]
+    filterset_class = FiltroRepositorio
+    ordering_fields = ["nombre", "rol"]
+
+
+class VersionProductoViewSet(ViewSetBase):
+    queryset = VersionProducto.objects.select_related("producto", "proyecto")
+    serializer_lectura_class = VersionProductoSerializer
+    serializer_escritura_class = VersionProductoSerializer
+    permission_classes = [PermisoHijoDeProducto]
+    filterset_class = FiltroVersionProducto
+    ordering_fields = ["fecha", "version"]
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        sincronizar_version_actual(serializer.instance.producto)
+
+    def perform_update(self, serializer):
+        super().perform_update(serializer)
+        sincronizar_version_actual(serializer.instance.producto)
+
+    def perform_destroy(self, instance):
+        super().perform_destroy(instance)
+        sincronizar_version_actual(instance.producto)
+
+
+class InstalacionViewSet(ViewSetBase):
+    queryset = Instalacion.objects.select_related("producto", "cliente", "responsable")
+    serializer_lectura_class = InstalacionSerializer
+    serializer_escritura_class = InstalacionSerializer
+    permission_classes = [PermisoHijoDeProducto]
+    filterset_class = FiltroInstalacion
+    ordering_fields = ["ambiente", "fecha_ultimo_despliegue"]
+
+
+class ContactoProductoViewSet(ViewSetBase):
+    queryset = ContactoProducto.objects.select_related("producto")
+    serializer_lectura_class = ContactoProductoSerializer
+    serializer_escritura_class = ContactoProductoSerializer
+    permission_classes = [PermisoHijoDeProducto]
+    filterset_class = FiltroContactoProducto
+    ordering_fields = ["orden", "rol"]

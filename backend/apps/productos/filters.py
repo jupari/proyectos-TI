@@ -1,6 +1,15 @@
 import django_filters
 
-from .models import Cliente, DocumentoProducto, Producto, ProductoCliente
+from .models import (
+    Cliente,
+    ContactoProducto,
+    DocumentoProducto,
+    Instalacion,
+    Producto,
+    ProductoCliente,
+    Repositorio,
+    VersionProducto,
+)
 
 
 class FiltroProducto(django_filters.FilterSet):
@@ -30,3 +39,27 @@ class FiltroDocumentoProducto(django_filters.FilterSet):
     class Meta:
         model = DocumentoProducto
         fields = ["producto", "tipo"]
+
+
+class FiltroRepositorio(django_filters.FilterSet):
+    class Meta:
+        model = Repositorio
+        fields = ["producto", "rol", "proveedor"]
+
+
+class FiltroVersionProducto(django_filters.FilterSet):
+    class Meta:
+        model = VersionProducto
+        fields = ["producto", "proyecto"]
+
+
+class FiltroInstalacion(django_filters.FilterSet):
+    class Meta:
+        model = Instalacion
+        fields = ["producto", "ambiente", "alojamiento", "cliente"]
+
+
+class FiltroContactoProducto(django_filters.FilterSet):
+    class Meta:
+        model = ContactoProducto
+        fields = ["producto"]

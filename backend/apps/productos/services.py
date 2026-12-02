@@ -58,3 +58,19 @@ def crear_producto_desde_proyecto(proyecto):
     proyecto.producto = producto
     proyecto.save(update_fields=["producto", "actualizado_en"])
     return producto
+
+
+def sincronizar_version_actual(producto):
+    """`Producto.version_actual` pasa a ser la última versión publicada (por fecha), cuando el
+    producto tiene versiones registradas; sin versiones se respeta lo que se haya escrito a mano.
+    Usa `update()`: es un dato derivado, no una edición que deba llenar la bitácora."""
+    from .models import VersionProducto
+
+    ultima = (
+        VersionProducto.objects.filter(producto=producto, activo=True)
+        .order_by("-fecha", "-creado_en")
+        .first()
+    )
+    if ultima is not None and producto.version_actual != ultima.version:
+        Producto.objects.filter(pk=producto.pk).update(version_actual=ultima.version)
+        producto.version_actual = ultima.version

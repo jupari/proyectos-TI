@@ -5,9 +5,13 @@ from django.db import models
 
 from apps.catalogos.models import Area
 from apps.core.choices import (
+    AlojamientoInstalacion,
+    AmbienteInstalacion,
     CicloVidaProducto,
     CriticidadProducto,
     EstadoProductoCliente,
+    ProveedorRepositorio,
+    RolRepositorio,
     TipoDocumentoProducto,
     TipoProducto,
 )
@@ -155,3 +159,115 @@ class DocumentoProducto(ModeloBase):
 
     def __str__(self):
         return f"{self.producto.codigo} — {self.titulo} (v{self.version})"
+
+
+class Repositorio(ModeloBase):
+    """Dónde está el código del producto. La URL nunca lleva credenciales."""
+
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="repositorios")
+    nombre = models.CharField(max_length=150)
+    proveedor = models.CharField(
+        max_length=20, choices=ProveedorRepositorio.choices, default=ProveedorRepositorio.GITHUB
+    )
+    rol = models.CharField(
+        max_length=20, choices=RolRepositorio.choices, default=RolRepositorio.BACKEND
+    )
+    url = models.URLField(max_length=500)
+    rama_produccion = models.CharField(max_length=100, blank=True)
+    url_ci = models.URLField(max_length=500, blank=True)
+    notas = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "repositorio"
+        verbose_name_plural = "repositorios"
+        ordering = ["producto", "rol", "nombre"]
+
+    def __str__(self):
+        return f"{self.producto.codigo} · {self.nombre}"
+
+
+class VersionProducto(ModeloBase):
+    """Una versión publicada del producto y el proyecto que la produjo."""
+
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="versiones")
+    version = models.CharField(max_length=30)
+    fecha = models.DateField()
+    notas = models.TextField(blank=True)
+    proyecto = models.ForeignKey(
+        "proyectos.Proyecto",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="versiones_producto",
+    )
+
+    class Meta:
+        verbose_name = "versión del producto"
+        verbose_name_plural = "versiones del producto"
+        ordering = ["producto", "-fecha", "-creado_en"]
+        constraints = [
+            models.UniqueConstraint(fields=["producto", "version"], name="versionproducto_unica"),
+        ]
+
+    def __str__(self):
+        return f"{self.producto.codigo} v{self.version}"
+
+
+class Instalacion(ModeloBase):
+    """Dónde corre el producto: un ambiente, propio, en la nube o en infraestructura de un cliente.
+    No guarda claves: los accesos y dónde vive cada clave se registran aparte (fase 5)."""
+
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="instalaciones")
+    ambiente = models.CharField(
+        max_length=15, choices=AmbienteInstalacion.choices, default=AmbienteInstalacion.PRODUCCION
+    )
+    alojamiento = models.CharField(
+        max_length=10, choices=AlojamientoInstalacion.choices, default=AlojamientoInstalacion.PROPIA
+    )
+    cliente = models.ForeignKey(
+        Cliente, null=True, blank=True, on_delete=models.SET_NULL, related_name="instalaciones"
+    )
+    proveedor = models.CharField(max_length=100, blank=True)
+    region = models.CharField(max_length=100, blank=True)
+    url = models.URLField(max_length=500, blank=True)
+    host = models.CharField(max_length=200, blank=True)
+    version_desplegada = models.CharField(max_length=30, blank=True)
+    fecha_ultimo_despliegue = models.DateField(null=True, blank=True)
+    metodo_despliegue = models.CharField(max_length=150, blank=True)
+    responsable = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="instalaciones_responsable",
+    )
+    acceso_como_llegar = models.TextField(blank=True)
+    notas = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "instalación"
+        verbose_name_plural = "instalaciones"
+        ordering = ["producto", "ambiente", "cliente__nombre"]
+
+    def __str__(self):
+        return f"{self.producto.codigo} · {self.get_ambiente_display()}"
+
+
+class ContactoProducto(ModeloBase):
+    """Quién atiende el producto y cómo escalar. Solo contactos de trabajo."""
+
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="contactos")
+    rol = models.CharField(max_length=100)
+    nombre = models.CharField(max_length=150)
+    correo = models.EmailField(blank=True)
+    telefono = models.CharField(max_length=40, blank=True)
+    canal = models.CharField(max_length=150, blank=True)
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "contacto del producto"
+        verbose_name_plural = "contactos del producto"
+        ordering = ["producto", "orden", "rol"]
+
+    def __str__(self):
+        return f"{self.producto.codigo} · {self.rol}: {self.nombre}"

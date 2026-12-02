@@ -19,6 +19,10 @@ MODELOS_POR_RECURSO = {
         "productos.Cliente",
         "productos.ProductoCliente",
         "productos.DocumentoProducto",
+        "productos.Repositorio",
+        "productos.VersionProducto",
+        "productos.Instalacion",
+        "productos.ContactoProducto",
     ],
     "fases_hitos_rubros": [
         "proyectos.FaseProyecto",
