@@ -1,0 +1,138 @@
+@if (cargando()) {
+  <div class="h-48 animate-pulse rounded-panel bg-neutro-100"></div>
+} @else {
+  <div class="flex flex-col gap-5">
+    @for (seccion of secciones; track seccion.id) {
+      <app-card [titulo]="seccion.titulo">
+        @if (puedeEditar()) {
+          <div class="mb-3 flex justify-end">
+            <app-boton tamano="sm" (clic)="abrir(seccion)">+ Agregar</app-boton>
+          </div>
+        }
+        @if (filasDe(seccion).length === 0) {
+          <app-estado-vacio [mensaje]="seccion.vacio" />
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="text-xs uppercase tracking-wide text-neutro-500">
+                  @for (columna of seccion.columnas; track columna.titulo) {
+                    <th class="py-2 pr-4 font-semibold">{{ columna.titulo }}</th>
+                  }
+                  <th class="py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (fila of filasDe(seccion); track fila.id) {
+                  <tr class="border-t border-neutro-100">
+                    @for (columna of seccion.columnas; track columna.titulo) {
+                      <td class="max-w-72 py-2 pr-4 align-top text-neutro-800">
+                        @let valor = columna.texto(fila);
+                        @if (columna.enlace && columna.enlace(fila); as destino) {
+                          <a
+                            [href]="destino"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="font-medium text-primario-700 hover:underline"
+                            >{{ valor }}</a
+                          >
+                        } @else if (columna.esFecha && valor !== '—') {
+                          {{ valor | fechaCorta }}
+                        } @else {
+                          {{ valor }}
+                        }
+                      </td>
+                    }
+                    <td class="whitespace-nowrap py-2 text-right align-top">
+                      @if (puedeEditar()) {
+                        <button type="button" class="mr-3 font-medium text-primario-700 hover:underline" (click)="abrir(seccion, fila)">
+                          Editar
+                        </button>
+                      }
+                      @if (puedeBorrar()) {
+                        <button type="button" class="font-medium text-peligro hover:underline" (click)="quitar(seccion, fila)">
+                          Quitar
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </app-card>
+    }
+  </div>
+
+  @if (seccionActiva(); as seccion) {
+    <app-modal
+      [abierto]="true"
+      [titulo]="(editandoId() ? 'Editar ' : 'Agregar ') + seccion.singular"
+      tamano="lg"
+      (cerrar)="cerrar()"
+    >
+      <div class="flex flex-col gap-4">
+        @if (errorDialogo()) {
+          <p class="rounded-panel border border-peligro/30 bg-peligro/5 px-3 py-2 text-sm text-peligro">
+            {{ errorDialogo() }}
+          </p>
+        }
+        @if (seccion.aviso) {
+          <p class="rounded-panel bg-primario-50 px-3 py-2 text-xs text-primario-800">{{ seccion.aviso }}</p>
+        }
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          @for (campo of seccion.campos; track campo.clave) {
+            <div [class]="campo.tipo === 'area' ? 'sm:col-span-2' : ''">
+              @switch (campo.tipo) {
+                @case ('fecha') {
+                  <app-datepicker
+                    [etiqueta]="campo.etiqueta + (campo.requerido ? ' *' : '')"
+                    [ngModel]="valores()[campo.clave] || null"
+                    (ngModelChange)="cambiar(campo.clave, $event)"
+                    [name]="campo.clave"
+                  />
+                }
+                @case ('seleccion') {
+                  <app-select
+                    [etiqueta]="campo.etiqueta + (campo.requerido ? ' *' : '')"
+                    [ayuda]="campo.ayuda ?? ''"
+                    [opciones]="opcionesDe(campo)"
+                    [limpiable]="!campo.requerido"
+                    [ngModel]="valores()[campo.clave] || null"
+                    (ngModelChange)="cambiar(campo.clave, $event)"
+                    [name]="campo.clave"
+                  />
+                }
+                @case ('area') {
+                  <app-textarea
+                    [etiqueta]="campo.etiqueta"
+                    [filas]="3"
+                    [ngModel]="valores()[campo.clave]"
+                    (ngModelChange)="cambiar(campo.clave, $event)"
+                    [name]="campo.clave"
+                  />
+                }
+                @default {
+                  <app-input
+                    [etiqueta]="campo.etiqueta + (campo.requerido ? ' *' : '')"
+                    [ayuda]="campo.ayuda ?? ''"
+                    [placeholder]="campo.placeholder ?? ''"
+                    [tipo]="campo.tipo === 'correo' ? 'email' : campo.tipo === 'url' ? 'url' : 'text'"
+                    [ngModel]="valores()[campo.clave]"
+                    (ngModelChange)="cambiar(campo.clave, $event)"
+                    [name]="campo.clave"
+                  />
+                }
+              }
+            </div>
+          }
+        </div>
+        <div class="flex justify-end gap-3">
+          <app-boton variante="secundario" (clic)="cerrar()">Cancelar</app-boton>
+          <app-boton [cargando]="guardando()" (clic)="guardar()">Guardar</app-boton>
+        </div>
+      </div>
+    </app-modal>
+  }
+}

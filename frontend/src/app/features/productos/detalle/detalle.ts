@@ -28,11 +28,13 @@ import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ClientesProductoService, ClientesService, ProductosService } from '../data/productos.service';
 import { DocumentacionProducto } from './documentacion/documentacion';
 import { HistoriaHorasProducto } from './historia-horas/historia-horas';
+import { OperacionProducto } from './operacion/operacion';
 
 const PESTANAS: PestanaTab[] = [
   { id: 'datos', etiqueta: 'Datos' },
   { id: 'horas', etiqueta: 'Historia de horas' },
   { id: 'documentacion', etiqueta: 'Documentación' },
+  { id: 'operacion', etiqueta: 'Operación' },
 ];
 
 function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
@@ -60,6 +62,7 @@ function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
     Tabs,
     DocumentacionProducto,
     HistoriaHorasProducto,
+    OperacionProducto,
     EtiquetaEnumPipe,
     FechaCortaPipe,
   ],

@@ -180,3 +180,86 @@ export interface Documentacion {
     desactualizados: number;
   };
 }
+
+export const ETIQUETAS_PROVEEDOR_REPOSITORIO: Record<string, string> = {
+  GITHUB: 'GitHub',
+  GITLAB: 'GitLab',
+  AZURE_DEVOPS: 'Azure DevOps',
+  BITBUCKET: 'Bitbucket',
+  OTRO: 'Otro',
+};
+
+export const ETIQUETAS_ROL_REPOSITORIO: Record<string, string> = {
+  BACKEND: 'Backend',
+  FRONTEND: 'Frontend',
+  MOVIL: 'Móvil',
+  INFRAESTRUCTURA: 'Infraestructura como código',
+  DOCUMENTACION: 'Documentación',
+  OTRO: 'Otro',
+};
+
+export const ETIQUETAS_AMBIENTE_INSTALACION: Record<string, string> = {
+  DESARROLLO: 'Desarrollo',
+  PRUEBAS: 'Pruebas',
+  PRODUCCION: 'Producción',
+  RECUPERACION: 'Recuperación',
+};
+
+export const ETIQUETAS_ALOJAMIENTO_INSTALACION: Record<string, string> = {
+  PROPIA: 'Infraestructura propia',
+  CLIENTE: 'Infraestructura del cliente',
+  NUBE: 'Nube',
+};
+
+export interface Repositorio extends ModeloBase {
+  producto: string;
+  nombre: string;
+  proveedor: string;
+  proveedor_etiqueta: string;
+  rol: string;
+  rol_etiqueta: string;
+  url: string;
+  rama_produccion: string;
+  url_ci: string;
+  notas: string;
+}
+
+export interface VersionProducto extends ModeloBase {
+  producto: string;
+  version: string;
+  fecha: string;
+  notas: string;
+  proyecto: string | null;
+  proyecto_codigo: string | null;
+}
+
+export interface Instalacion extends ModeloBase {
+  producto: string;
+  ambiente: string;
+  ambiente_etiqueta: string;
+  alojamiento: string;
+  alojamiento_etiqueta: string;
+  cliente: string | null;
+  cliente_nombre: string | null;
+  proveedor: string;
+  region: string;
+  url: string;
+  host: string;
+  version_desplegada: string;
+  fecha_ultimo_despliegue: string | null;
+  metodo_despliegue: string;
+  responsable: string | null;
+  responsable_nombre: string | null;
+  acceso_como_llegar: string;
+  notas: string;
+}
+
+export interface ContactoProducto extends ModeloBase {
+  producto: string;
+  rol: string;
+  nombre: string;
+  correo: string;
+  telefono: string;
+  canal: string;
+  orden: number;
+}

@@ -256,6 +256,16 @@ Los proyectos exponen `producto`, `producto_codigo` y `producto_nombre`.
 | `GET /documentos-producto/{id}/descargar/` | Descarga autenticada del archivo (`404` si es un enlace) |
 | `DELETE /documentos-producto/{id}/` | Borrado lógico; solo `ADMIN` y `PMO` |
 
+| Método y ruta | Descripción |
+|---|---|
+| `GET/POST /repositorios/` · `PATCH/DELETE /repositorios/{id}/` | Repositorios del producto (filtros `producto`, `rol`, `proveedor`). Rechaza direcciones con usuario o clave |
+| `GET/POST /versiones-producto/` · `PATCH/DELETE /versiones-producto/{id}/` | Versiones publicadas (filtros `producto`, `proyecto`). Al crear, editar o borrar se actualiza `version_actual` del producto |
+| `GET/POST /instalaciones/` · `PATCH/DELETE /instalaciones/{id}/` | Dónde está instalado (filtros `producto`, `ambiente`, `alojamiento`, `cliente`). `400` si el alojamiento es `CLIENTE` y falta el cliente |
+| `GET/POST /contactos-producto/` · `PATCH/DELETE /contactos-producto/{id}/` | Soporte y escalamiento, ordenados por `orden` |
+
+Los cuatro recursos siguen la misma regla de permisos que los documentos: leen todos; crean y editan `ADMIN`,
+`PMO` y el líder técnico o propietario del producto; borran `ADMIN` y `PMO`.
+
 Las horas desde `Producto.fecha_produccion` se cuentan como mantenimiento y soporte; sin esa fecha, todo es construcción. «Planeadas» es la suma de las asignaciones de los proyectos del producto.
 
 ## 8. Permisos por recurso

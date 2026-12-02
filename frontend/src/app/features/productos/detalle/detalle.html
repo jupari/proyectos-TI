@@ -37,6 +37,16 @@
       <app-historia-horas [productoId]="p.id" />
     }
 
+    @if (pestanaActiva() === 'operacion') {
+      <app-operacion-producto
+        [productoId]="p.id"
+        [proyectos]="p.proyectos"
+        [clientes]="p.clientes"
+        [puedeEditar]="puedeEditarDocumentos()"
+        [puedeBorrar]="puedeBorrarDocumentos()"
+      />
+    }
+
     @if (pestanaActiva() === 'documentacion') {
       <app-documentacion-producto [productoId]="p.id" [puedeEditar]="puedeEditarDocumentos()" [puedeBorrar]="puedeBorrarDocumentos()" />
     }

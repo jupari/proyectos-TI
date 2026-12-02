@@ -7,10 +7,14 @@ import { ApiService } from '../../../core/api/api.service';
 import {
   Cliente,
   ClienteProducto,
+  ContactoProducto,
   Documentacion,
   HistoriaHoras,
+  Instalacion,
   Producto,
   ProductoEscritura,
+  Repositorio,
+  VersionProducto,
 } from '../../../core/models';
 
 @Injectable({ providedIn: 'root' })
@@ -105,4 +109,24 @@ export class DocumentosProductoService {
   descargar(id: string): Observable<Blob> {
     return this.http.get(`${this.base}${id}/descargar/`, { responseType: 'blob' });
   }
+}
+
+@Injectable({ providedIn: 'root' })
+export class RepositoriosService extends ApiService<Repositorio> {
+  protected readonly recurso = 'repositorios';
+}
+
+@Injectable({ providedIn: 'root' })
+export class VersionesProductoService extends ApiService<VersionProducto> {
+  protected readonly recurso = 'versiones-producto';
+}
+
+@Injectable({ providedIn: 'root' })
+export class InstalacionesService extends ApiService<Instalacion> {
+  protected readonly recurso = 'instalaciones';
+}
+
+@Injectable({ providedIn: 'root' })
+export class ContactosProductoService extends ApiService<ContactoProducto> {
+  protected readonly recurso = 'contactos-producto';
 }

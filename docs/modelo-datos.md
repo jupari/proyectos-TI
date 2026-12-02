@@ -505,6 +505,15 @@ Reglas:
   de infraestructura, manual de despliegue, manual de operación y soporte (ambos como runbook), manual de usuario,
   ADR y acta de entrega. Se bajan en Markdown con los datos del producto ya puestos.
 
+### Operación del producto (fase 4)
+
+| Entidad | Campos | Reglas |
+|---|---|---|
+| `Repositorio` | `producto`, `nombre`, `proveedor` (`GITHUB` \| `GITLAB` \| `AZURE_DEVOPS` \| `BITBUCKET` \| `OTRO`), `rol` (`BACKEND` \| `FRONTEND` \| `MOVIL` \| `INFRAESTRUCTURA` \| `DOCUMENTACION` \| `OTRO`), `url`, `rama_produccion`, `url_ci`, `notas` | Las direcciones no admiten usuario ni clave (`https://usuario:clave@…` se rechaza) |
+| `VersionProducto` | `producto`, `version`, `fecha`, `notas`, `proyecto` | Única por (`producto`, `version`); el proyecto debe ser del mismo producto. `Producto.version_actual` pasa a ser la versión de fecha más reciente cuando hay versiones registradas |
+| `Instalacion` | `producto`, `ambiente` (`DESARROLLO` \| `PRUEBAS` \| `PRODUCCION` \| `RECUPERACION`), `alojamiento` (`PROPIA` \| `CLIENTE` \| `NUBE`), `cliente`, `proveedor`, `region`, `url`, `host`, `version_desplegada`, `fecha_ultimo_despliegue`, `metodo_despliegue`, `responsable`, `acceso_como_llegar`, `notas` | `alojamiento=CLIENTE` exige `cliente`; la `url` no admite credenciales; **no guarda claves** |
+| `ContactoProducto` | `producto`, `rol`, `nombre`, `correo`, `telefono`, `canal`, `orden` | Solo contactos de trabajo; `orden` es el orden de escalamiento (1 primero) |
+
 **Regla de credenciales (fase 16):** el modelo no tiene campos de clave ni contraseña, ni los tendrá:
 solo se registrará dónde vive cada acceso (ver el plan).
 
