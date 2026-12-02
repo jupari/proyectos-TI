@@ -450,6 +450,41 @@ aprobación y publicación. Es **solo lectura** desde la API. No se borra nunca.
 
 ---
 
+## 8 bis. App `productos` (fase 16)
+
+Plan completo en `docs/plan/fase-16-hoja-de-vida-producto.md`. Esta es la primera parte: el catálogo.
+
+### `Producto` — la hoja de vida
+| Campo | Tipo | Notas |
+|-------|------|-------|
+| `codigo` | Char(20) | `PRD-0001`, único, lo genera el servidor |
+| `nombre` | Char(200) | |
+| `descripcion`, `proposito` | Text | qué es y qué problema resuelve |
+| `tipo` | Char(20) | `APLICACION_WEB` \| `API` \| `MOVIL` \| `INTEGRACION` \| `DATOS` \| `INFRAESTRUCTURA` \| `OTRO` |
+| `ciclo_vida` | Char(20) | `EN_DESARROLLO` \| `PRODUCCION` \| `SOPORTE` \| `DEPRECADO` \| `RETIRADO` (vocabulario de Backstage) |
+| `criticidad` | Char(10) | `ALTA` \| `MEDIA` \| `BAJA` |
+| `area` | FK Area | null |
+| `propietario`, `lider_tecnico` | FK Usuario | null |
+| `version_actual` | Char(30) | |
+| `fecha_produccion` | Date | null |
+| `stack`, `sla` | Text | tecnologías y nivel de servicio |
+
+### `Cliente` — catálogo de clientes
+`nombre` (único), `nit`, `sector`, `contacto_nombre`, `contacto_correo`, `contacto_telefono`.
+
+### `ProductoCliente` — qué cliente usa el producto
+`producto` (FK), `cliente` (FK), `desde`, `version_entregada`, `referencia_contrato`,
+`estado` (`ACTIVO` \| `SUSPENDIDO` \| `FINALIZADO`), `notas`. Único por (`producto`, `cliente`).
+
+### Relación con el proyecto
+`Proyecto.producto` (FK, null): el producto que deja el proyecto. Lo normal es uno por proyecto;
+la llave foránea permite sumar proyectos posteriores (mejoras) al mismo producto. Se crea con
+`POST /proyectos/{id}/crear-producto/`, que copia nombre, descripción, objetivo (como propósito), área,
+gerente (como propietario) y líder técnico, y deduce el ciclo de vida del estado del proyecto.
+
+**Regla de credenciales (fase 16):** el modelo no tiene campos de clave ni contraseña, ni los tendrá:
+solo se registrará dónde vive cada acceso (ver el plan).
+
 ## 9. App `tablero` — sin tablas propias
 
 Solo lectura y agregación sobre lo anterior. Los cálculos viven en

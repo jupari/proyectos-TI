@@ -1,7 +1,7 @@
 # Fase 16 — Hoja de vida del producto
 
 **Depende de:** fases 05 (proyectos), 08 (ejecución de horas), 09 (expediente y bitácora) y 14
-(Jira) · **Esfuerzo:** 6-8 sesiones · **Estado:** plan aprobado; fase 1 en curso
+(Jira) · **Esfuerzo:** 6-8 sesiones · **Estado:** plan aprobado; fase 1 hecha (catálogo), siguiente: fase 2 (historia de horas)
 
 ## Objetivo
 

@@ -226,6 +226,20 @@ Bloque `resumen_ejecucion` que se reutiliza en varias respuestas:
 
 ---
 
+## 7 bis. Productos y clientes (fase 16)
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /productos/` | Listado paginado. Filtros: `tipo`, `ciclo_vida`, `criticidad`, `area`, `propietario`, `lider_tecnico`, `cliente` (id); `search` por código, nombre o descripción |
+| `POST /productos/` | Crea un producto; `codigo` lo genera el servidor (`PRD-0001`). Solo `ADMIN` y `PMO` |
+| `GET /productos/{id}/` | Ficha con nombres resueltos, `proyectos` y `clientes` |
+| `PATCH /productos/{id}/` · `DELETE /productos/{id}/` | Editar y borrado lógico. Solo `ADMIN` y `PMO` |
+| `GET/POST /clientes/` · `GET/PATCH/DELETE /clientes/{id}/` | Catálogo de clientes. Escritura solo `ADMIN` y `PMO` |
+| `GET/POST /clientes-producto/` · `PATCH/DELETE /clientes-producto/{id}/` | Asocia un cliente a un producto (único por par). Filtros: `producto`, `cliente`, `estado` |
+| `POST /proyectos/{id}/crear-producto/` | Crea el producto que deja el proyecto y lo asocia. `409` si ya tiene uno; `403` si no es `ADMIN` o `PMO` |
+
+Los proyectos exponen `producto`, `producto_codigo` y `producto_nombre`.
+
 ## 8. Permisos por recurso
 
 `L` lista/lectura · `C` crear · `E` editar · `B` borrar (lógico) · `A` aprobar/publicar ·
