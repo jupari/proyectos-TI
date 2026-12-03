@@ -24,7 +24,7 @@ import { Datepicker } from '../../../shared/ui/datepicker/datepicker';
 import { EstadoVacio } from '../../../shared/ui/estado-vacio/estado-vacio';
 import { Input } from '../../../shared/ui/input/input';
 import { Modal } from '../../../shared/ui/modal/modal';
-import { PestanaTab, Tabs } from '../../../shared/ui/tabs/tabs';
+import { PestanaTab } from '../../../shared/ui/tabs/tabs';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ClientesProductoService, ClientesService, ProductosService } from '../data/productos.service';
 import { AccesosProducto } from './accesos/accesos';
@@ -38,6 +38,18 @@ const PESTANAS: PestanaTab[] = [
   { id: 'documentacion', etiqueta: 'Documentación' },
   { id: 'operacion', etiqueta: 'Operación' },
 ];
+
+const SUBTITULOS: Record<string, string> = {
+  datos: 'Proyectos y clientes',
+  horas: 'Esfuerzo invertido por periodo',
+  documentacion: 'Manuales y arquitectura',
+  operacion: 'Versiones, instalaciones y soporte',
+  accesos: 'Ambientes y permisos',
+};
+
+function iniciales(nombre: string): string {
+  return nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+}
 
 function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
   return Object.entries(etiquetas).map(([valor, etiqueta]) => ({ valor, etiqueta }));
@@ -61,7 +73,6 @@ function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
     Input,
     Modal,
     Select,
-    Tabs,
     DocumentacionProducto,
     HistoriaHorasProducto,
     OperacionProducto,
@@ -134,6 +145,50 @@ export class DetalleProducto {
   protected readonly pestanas = computed<PestanaTab[]>(() =>
     this.puedeVerAccesos() ? [...PESTANAS, { id: 'accesos', etiqueta: 'Accesos' }] : PESTANAS,
   );
+  protected readonly fichas = computed(() =>
+    this.pestanas().map((f) => ({ ...f, sub: SUBTITULOS[f.id] ?? '' })),
+  );
+
+  protected readonly cifras = computed(() => {
+    const p = this.producto();
+    if (!p) return [];
+    const proyectos = p.proyectos.length;
+    const clientes = p.clientes.length;
+    let antiguedad = '—';
+    let detalle = 'Sin fecha de puesta en producción';
+    if (p.fecha_produccion) {
+      const anios = Math.floor(
+        (Date.now() - new Date(p.fecha_produccion).getTime()) / (365.25 * 24 * 3600 * 1000),
+      );
+      antiguedad = anios >= 1 ? `${anios} ${anios === 1 ? 'año' : 'años'}` : 'Menos de 1 año';
+      detalle = `En producción desde ${p.fecha_produccion.split('-').reverse().join('/')}`;
+    }
+    return [
+      { valor: p.version_actual ? `v${p.version_actual}` : '—', etiqueta: 'Versión actual' },
+      { valor: antiguedad, etiqueta: detalle },
+      { valor: String(proyectos), etiqueta: proyectos === 1 ? 'Proyecto' : 'Proyectos' },
+      { valor: String(clientes), etiqueta: clientes === 1 ? 'Cliente atendido' : 'Clientes atendidos' },
+    ];
+  });
+
+  /** El campo «stack» es texto libre: se separa por comas, punto y coma o saltos de línea. */
+  protected readonly tecnologias = computed(() =>
+    (this.producto()?.stack ?? '')
+      .split(/[,;\n]+/)
+      .map((t) => t.trim())
+      .filter(Boolean),
+  );
+
+  protected readonly equipo = computed(() => {
+    const p = this.producto();
+    if (!p) return [];
+    const gente: { nombre: string; rol: string; iniciales: string }[] = [];
+    if (p.propietario_nombre)
+      gente.push({ nombre: p.propietario_nombre, rol: 'Propietario del producto', iniciales: iniciales(p.propietario_nombre) });
+    if (p.lider_tecnico_nombre)
+      gente.push({ nombre: p.lider_tecnico_nombre, rol: 'Líder técnico', iniciales: iniciales(p.lider_tecnico_nombre) });
+    return gente;
+  });
 
   // --- Asociar un cliente ----------------------------------------------------
   protected readonly dialogoAbierto = signal(false);

@@ -6,38 +6,102 @@
   </p>
 } @else {
   @let p = producto()!;
-  <div class="flex flex-col gap-5">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-primario-700">{{ p.codigo }}</p>
-        <h1 class="text-2xl font-bold text-neutro-900">{{ p.nombre }}</h1>
-        <div class="mt-2 flex flex-wrap items-center gap-2">
-          <app-badge
-            [valor]="p.ciclo_vida"
-            [etiqueta]="p.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO"
-          />
-          <app-badge
-            [valor]="p.criticidad"
-            [etiqueta]="'Criticidad ' + (p.criticidad | etiquetaEnum: ETIQUETAS_CRITICIDAD_PRODUCTO).toLowerCase()"
-          />
-          <span class="text-sm text-neutro-500">{{ p.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}</span>
+  <div class="flex flex-col gap-6">
+    <section class="overflow-hidden rounded-3xl bg-[#0B1B3F] text-white" style="background-image: radial-gradient(circle at 88% 0%, rgba(245,181,68,.2) 0 220px, transparent 221px), radial-gradient(circle at 0% 100%, rgba(96,165,250,.14) 0 200px, transparent 201px)">
+      <div class="flex flex-col gap-8 px-6 pb-16 pt-6 sm:px-10">
+        <nav class="flex flex-wrap items-center justify-between gap-3">
+          <a routerLink="/productos" class="flex h-10 items-center gap-2 rounded-full border border-white/30 px-4 text-sm font-semibold text-white hover:bg-white/10">← Catálogo</a>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="h-10 rounded-full border border-white/30 px-4 text-sm font-semibold text-white hover:bg-white/10 disabled:opacity-50" [disabled]="exportando() === 'yaml'" (click)="exportar('yaml')">catalog-info.yaml</button>
+            @if (puedeEditar()) {
+              <a [routerLink]="['/productos', p.id, 'editar']" class="flex h-10 items-center rounded-full border border-white/30 px-4 text-sm font-semibold text-white hover:bg-white/10">Editar</a>
+            }
+          </div>
+        </nav>
+        <div class="flex max-w-3xl flex-col gap-5">
+          <span class="text-sm font-semibold tracking-wider text-white/75">{{ p.codigo }} · {{ p.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}</span>
+          <h1 class="text-6xl font-bold leading-[0.95] tracking-tight sm:text-8xl">{{ p.nombre }}</h1>
+          @if (p.descripcion) {
+            <p class="line-clamp-3 text-xl leading-snug text-white/90">{{ p.descripcion }}</p>
+          }
+          <div class="flex flex-wrap gap-2">
+            <span class="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold"><span class="h-2 w-2 rounded-full bg-green-400"></span>{{ p.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO }}</span>
+            <span class="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold">Criticidad {{ (p.criticidad | etiquetaEnum: ETIQUETAS_CRITICIDAD_PRODUCTO).toLowerCase() }}</span>
+            @if (p.version_actual) {
+              <span class="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold">Versión {{ p.version_actual }}</span>
+            }
+          </div>
+          <div class="mt-1">
+            <button type="button" class="flex h-12 items-center gap-2 rounded-xl bg-[#F5B544] px-6 text-base font-bold text-[#0B1B3F] hover:brightness-105 disabled:opacity-60" [disabled]="exportando() === 'pdf'" (click)="exportar('pdf')">
+              ⬇ Hoja de vida (PDF)
+            </button>
+          </div>
         </div>
       </div>
-      <div class="flex gap-2">
-        <app-boton variante="secundario" routerLink="/productos">« Productos</app-boton>
-        <app-boton variante="secundario" [cargando]="exportando() === 'pdf'" (clic)="exportar('pdf')">
-          Hoja de vida (PDF)
-        </app-boton>
-        <app-boton variante="secundario" [cargando]="exportando() === 'yaml'" (clic)="exportar('yaml')">
-          catalog-info.yaml
-        </app-boton>
-        @if (puedeEditar()) {
-          <app-boton variante="secundario" [routerLink]="['/productos', p.id, 'editar']">Editar</app-boton>
+    </section>
+
+    <section class="-mt-14 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 px-4 sm:px-8">
+      @for (c of cifras(); track c.etiqueta) {
+        <div class="flex flex-col gap-1.5 rounded-2xl border border-neutro-200 bg-surface p-6 shadow-lg">
+          <span class="text-4xl font-bold leading-none text-[#0B1B3F]">{{ c.valor }}</span>
+          <span class="text-sm text-neutro-600">{{ c.etiqueta }}</span>
+        </div>
+      }
+    </section>
+
+    @if (p.proposito) {
+      <section class="flex max-w-3xl flex-col gap-3 px-1 pt-4">
+        <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">Nuestro propósito</span>
+        <p class="whitespace-pre-line text-3xl font-semibold leading-tight text-[#0B1B3F]">“{{ p.proposito }}”</p>
+      </section>
+    }
+
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div class="flex flex-col gap-4 rounded-3xl bg-[#0B1B3F] p-8 text-white">
+        <span class="text-xs font-semibold uppercase tracking-widest text-[#F5B544]">Construido con</span>
+        <div class="flex flex-wrap gap-2.5">
+          @for (t of tecnologias(); track t) {
+            <span class="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-lg font-semibold">{{ t }}</span>
+          } @empty {
+            <span class="text-sm text-white/70">Sin tecnologías registradas.</span>
+          }
+        </div>
+        <span class="text-sm text-white/80">Área responsable: {{ p.area_nombre ?? '—' }}</span>
+      </div>
+      <div class="flex flex-col gap-4 rounded-3xl border border-neutro-200 bg-surface p-8">
+        <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">El equipo detrás</span>
+        <div class="flex flex-wrap gap-5">
+          @for (m of equipo(); track m.rol) {
+            <div class="flex min-w-[200px] flex-1 items-center gap-3.5">
+              <span class="grid h-14 w-14 place-items-center rounded-full bg-primario-50 text-lg font-bold text-primario-700">{{ m.iniciales }}</span>
+              <div class="flex flex-col">
+                <span class="text-base font-semibold text-[#0B1B3F]">{{ m.nombre }}</span>
+                <span class="text-sm text-neutro-600">{{ m.rol }}</span>
+              </div>
+            </div>
+          } @empty {
+            <span class="text-sm text-neutro-500">Sin propietario ni líder técnico asignados.</span>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">Ficha técnica</span>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+        @for (f of fichas(); track f.id) {
+          <button type="button" (click)="pestanaActiva.set(f.id)" [attr.aria-pressed]="pestanaActiva() === f.id"
+            class="flex items-center justify-between gap-3 rounded-2xl border bg-surface px-6 py-5 text-left transition hover:shadow-md"
+            [class]="pestanaActiva() === f.id ? 'border-primario-700 ring-2 ring-primario-200' : 'border-neutro-200'">
+            <span class="flex flex-col gap-1">
+              <span class="text-base font-semibold text-[#0B1B3F]">{{ f.etiqueta }}</span>
+              <span class="text-xs text-neutro-600">{{ f.sub }}</span>
+            </span>
+            <span class="text-primario-700">→</span>
+          </button>
         }
       </div>
-    </div>
-
-    <app-tabs [pestanas]="pestanas()" [activa]="pestanaActiva()" (cambio)="pestanaActiva.set($event)" />
+    </section>
 
     @if (pestanaActiva() === 'horas') {
       <app-historia-horas [productoId]="p.id" />
