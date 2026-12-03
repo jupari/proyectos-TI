@@ -244,3 +244,45 @@ def test_no_se_borra_un_cliente_que_usa_productos(roles, cliente):
     assert bloqueado.status_code == 409
     assert "usa 1 producto" in str(bloqueado.data)
     assert ya_sin_productos.status_code == 204 and sin_uso.status_code == 204
+
+
+def test_la_vitrina_guarda_captura_y_beneficios_y_muestra_el_correo_del_propietario(roles, cliente):
+    producto = ProductoFactory()
+    _como(cliente, "PMO")
+
+    respuesta = cliente.patch(
+        f"/api/v1/productos/{producto.id}/",
+        {
+            "captura_url": "https://cdn.ejemplo.co/portal.png",
+            "beneficios": [
+                {"titulo": " Recaudo digital ", "texto": "En línea."},
+                {"titulo": "", "texto": ""},
+            ],
+        },
+        format="json",
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.data["captura_url"] == "https://cdn.ejemplo.co/portal.png"
+    assert respuesta.data["beneficios"] == [{"titulo": "Recaudo digital", "texto": "En línea."}]
+    ficha = cliente.get(f"/api/v1/productos/{producto.id}/")
+    assert ficha.data["propietario_correo"] is None
+
+
+def test_la_captura_no_lleva_credenciales_y_los_beneficios_son_maximo_tres(roles, cliente):
+    producto = ProductoFactory()
+    _como(cliente, "PMO")
+
+    con_clave = cliente.patch(
+        f"/api/v1/productos/{producto.id}/",
+        {"captura_url": "https://usuario:clave@sitio.co/a.png"},
+        format="json",
+    )
+    muchos = cliente.patch(
+        f"/api/v1/productos/{producto.id}/",
+        {"beneficios": [{"titulo": str(n), "texto": "x"} for n in range(4)]},
+        format="json",
+    )
+
+    assert con_clave.status_code == 400 and "captura_url" in con_clave.data["error"]["detalles"]
+    assert muchos.status_code == 400 and "beneficios" in muchos.data["error"]["detalles"]

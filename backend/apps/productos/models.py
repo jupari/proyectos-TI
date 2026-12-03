@@ -57,9 +57,14 @@ class Producto(ModeloBase):
     fecha_produccion = models.DateField(null=True, blank=True)
     stack = models.TextField(blank=True)
     sla = models.TextField(blank=True)
+    # Vitrina del producto: imagen por enlace (los archivos subidos no persisten en Render free)
+    # y hasta 3 beneficios clave, cada uno `{"titulo": ..., "texto": ...}`.
+    captura_url = models.URLField(max_length=500, blank=True)
+    beneficios = models.JSONField(default=list, blank=True)
 
     class Meta:
         verbose_name = "producto"
+
         verbose_name_plural = "productos"
         ordering = ["nombre"]
         constraints = [

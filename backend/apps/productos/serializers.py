@@ -85,6 +85,9 @@ class ProductoSerializer(serializers.ModelSerializer):
     lider_tecnico_nombre = serializers.CharField(
         source="lider_tecnico.nombre_completo", read_only=True, default=None
     )
+    propietario_correo = serializers.CharField(
+        source="propietario.email", read_only=True, default=None
+    )
     proyectos = serializers.SerializerMethodField()
     clientes = serializers.SerializerMethodField()
 
@@ -103,21 +106,41 @@ class ProductoSerializer(serializers.ModelSerializer):
             "area_nombre",
             "propietario",
             "propietario_nombre",
+            "propietario_correo",
             "lider_tecnico",
             "lider_tecnico_nombre",
             "version_actual",
             "fecha_produccion",
             "stack",
             "sla",
+            "captura_url",
+            "beneficios",
             "proyectos",
             "clientes",
             "activo",
         ]
         read_only_fields = ["id", "codigo"]
 
+    def validate_captura_url(self, valor):
+        return _sin_credenciales(valor)
+
+    def validate_beneficios(self, valor):
+        if not isinstance(valor, list) or len(valor) > 3:
+            raise serializers.ValidationError("Indique como máximo 3 beneficios.")
+        limpios = []
+        for item in valor:
+            if not isinstance(item, dict):
+                raise serializers.ValidationError("Cada beneficio lleva título y texto.")
+            titulo = str(item.get("titulo", "")).strip()[:100]
+            texto = str(item.get("texto", "")).strip()[:300]
+            if titulo or texto:
+                limpios.append({"titulo": titulo, "texto": texto})
+        return limpios
+
     def get_proyectos(self, obj) -> list[dict]:
         return [
-            {"id": str(p.id), "codigo": p.codigo, "nombre": p.nombre, "estado": p.estado}
+            {"id": str(p.id), "codigo"
+: p.codigo, "nombre": p.nombre, "estado": p.estado}
             for p in obj.proyectos.filter(activo=True).order_by("codigo")
         ]
 

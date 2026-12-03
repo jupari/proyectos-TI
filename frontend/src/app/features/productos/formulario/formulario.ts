@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
+  BeneficioProducto,
   ErrorApi,
   ETIQUETAS_CICLO_VIDA_PRODUCTO,
   ETIQUETAS_CRITICIDAD_PRODUCTO,
@@ -59,6 +60,17 @@ export class FormularioProducto {
   protected readonly fechaProduccion = signal<string | null>(null);
   protected readonly stack = signal('');
   protected readonly sla = signal('');
+  protected readonly capturaUrl = signal('');
+  /** Siempre tres filas; las vacías no se guardan. */
+  protected readonly beneficios = signal<BeneficioProducto[]>([
+    { titulo: '', texto: '' },
+    { titulo: '', texto: '' },
+    { titulo: '', texto: '' },
+  ]);
+
+  protected cambiarBeneficio(indice: number, campo: keyof BeneficioProducto, valor: string): void {
+    this.beneficios.update((lista) => lista.map((b, i) => (i === indice ? { ...b, [campo]: valor } : b)));
+  }
 
   protected readonly opcionesTipo = opciones(ETIQUETAS_TIPO_PRODUCTO);
   protected readonly opcionesCicloVida = opciones(ETIQUETAS_CICLO_VIDA_PRODUCTO);
@@ -101,6 +113,10 @@ export class FormularioProducto {
         this.fechaProduccion.set(producto.fecha_produccion);
         this.stack.set(producto.stack);
         this.sla.set(producto.sla);
+        this.capturaUrl.set(producto.captura_url);
+        this.beneficios.set(
+          [0, 1, 2].map((i) => producto.beneficios[i] ?? { titulo: '', texto: '' }),
+        );
         this.cargandoDetalle.set(false);
       },
       error: () => {
@@ -135,6 +151,8 @@ export class FormularioProducto {
       fecha_produccion: this.fechaProduccion(),
       stack: this.stack(),
       sla: this.sla(),
+      captura_url: this.capturaUrl().trim(),
+      beneficios: this.beneficios().filter((b) => b.titulo.trim() || b.texto.trim()),
     };
 
     this.guardando.set(true);

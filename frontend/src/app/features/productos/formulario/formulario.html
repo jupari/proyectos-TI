@@ -128,6 +128,37 @@
         />
       </section>
 
+      <section class="flex flex-col gap-4 rounded-panel border border-neutro-200 bg-surface p-5 shadow-tarjeta">
+        <h2 class="text-base font-semibold text-neutro-800">Vitrina</h2>
+        <app-input
+          etiqueta="Captura de pantalla (enlace a la imagen)"
+          placeholder="https://…/captura.png"
+          ayuda="Dirección de una imagen ya publicada; no se suben archivos."
+          [ngModel]="capturaUrl()"
+          (ngModelChange)="capturaUrl.set($event)"
+          name="capturaUrl"
+        />
+        <p class="text-sm font-medium text-neutro-700">Beneficios clave (hasta 3)</p>
+        @for (b of beneficios(); track $index; let i = $index) {
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <app-input
+              [etiqueta]="'Título ' + (i + 1)"
+              [ngModel]="b.titulo"
+              (ngModelChange)="cambiarBeneficio(i, 'titulo', $event)"
+              [name]="'beneficioTitulo' + i"
+            />
+            <div class="sm:col-span-2">
+              <app-input
+                [etiqueta]="'Texto ' + (i + 1)"
+                [ngModel]="b.texto"
+                (ngModelChange)="cambiarBeneficio(i, 'texto', $event)"
+                [name]="'beneficioTexto' + i"
+              />
+            </div>
+          </div>
+        }
+      </section>
+
       <div class="flex justify-end gap-3">
         <app-boton variante="secundario" (clic)="cancelar()">Cancelar</app-boton>
         <app-boton tipo="submit" [cargando]="guardando()">

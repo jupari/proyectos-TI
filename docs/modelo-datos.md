@@ -468,6 +468,8 @@ Plan completo en `docs/plan/fase-16-hoja-de-vida-producto.md`. Esta es la primer
 | `version_actual` | Char(30) | |
 | `fecha_produccion` | Date | null |
 | `stack`, `sla` | Text | tecnologías y nivel de servicio |
+| `captura_url` | URL (500) | imagen de la vitrina, por enlace (sin credenciales; no se suben archivos) |
+| `beneficios` | JSON | hasta 3 beneficios clave `{titulo, texto}` de la vitrina |
 
 ### `Cliente` — catálogo de clientes
 `nombre` (único), `nit`, `sector`, `contacto_nombre`, `contacto_correo`, `contacto_telefono`.

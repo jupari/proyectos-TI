@@ -65,6 +65,12 @@ export interface ProyectoDeProducto {
   estado: string;
 }
 
+/** Beneficio clave de la vitrina del producto (máximo 3). */
+export interface BeneficioProducto {
+  titulo: string;
+  texto: string;
+}
+
 export interface Producto extends ModeloBase {
   codigo: string;
   nombre: string;
@@ -77,12 +83,15 @@ export interface Producto extends ModeloBase {
   area_nombre: string | null;
   propietario: string | null;
   propietario_nombre: string | null;
+  propietario_correo: string | null;
   lider_tecnico: string | null;
   lider_tecnico_nombre: string | null;
   version_actual: string;
   fecha_produccion: string | null;
   stack: string;
   sla: string;
+  captura_url: string;
+  beneficios: BeneficioProducto[];
   proyectos: ProyectoDeProducto[];
   clientes: ClienteProducto[];
 }
@@ -102,6 +111,8 @@ export interface ProductoEscritura {
   fecha_produccion: string | null;
   stack: string;
   sla: string;
+  captura_url: string;
+  beneficios: BeneficioProducto[];
 }
 
 /** Un producto que usa el cliente, con el alias con el que lo conoce. */

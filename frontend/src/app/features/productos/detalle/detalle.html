@@ -18,7 +18,8 @@
             }
           </div>
         </nav>
-        <div class="flex max-w-3xl flex-col gap-5">
+        <div class="flex flex-wrap items-center gap-10">
+        <div class="flex min-w-0 flex-1 basis-96 flex-col gap-5">
           <span class="text-sm font-semibold tracking-wider text-white/75">{{ p.codigo }} · {{ p.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}</span>
           <h1 class="text-6xl font-bold leading-[0.95] tracking-tight sm:text-8xl">{{ p.nombre }}</h1>
           @if (p.descripcion) {
@@ -37,6 +38,18 @@
             </button>
           </div>
         </div>
+        @if (p.captura_url) {
+          <div class="min-w-0 flex-1 basis-80 overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div class="flex items-center gap-1.5 bg-neutro-100 px-4 py-3">
+              <span class="h-2.5 w-2.5 rounded-full bg-neutro-300"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-neutro-300"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-neutro-300"></span>
+              <span class="ml-3 h-5 flex-1 rounded-md bg-white"></span>
+            </div>
+            <img [src]="p.captura_url" [alt]="'Captura de pantalla de ' + p.nombre" class="aspect-[16/10] w-full object-cover object-top" loading="lazy" />
+          </div>
+        }
+        </div>
       </div>
     </section>
 
@@ -53,6 +66,18 @@
       <section class="flex max-w-3xl flex-col gap-3 px-1 pt-4">
         <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">Nuestro propósito</span>
         <p class="whitespace-pre-line text-3xl font-semibold leading-tight text-[#0B1B3F]">“{{ p.proposito }}”</p>
+      </section>
+    }
+
+    @if (p.beneficios.length > 0) {
+      <section class="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
+        @for (b of p.beneficios; track $index; let i = $index) {
+          <div class="flex flex-col gap-3.5 rounded-2xl border border-neutro-200 bg-surface p-7">
+            <span class="grid h-12 w-12 place-items-center rounded-xl bg-primario-50 text-lg font-bold text-primario-700">0{{ i + 1 }}</span>
+            <span class="text-xl font-bold text-[#0B1B3F]">{{ b.titulo }}</span>
+            <span class="text-sm leading-relaxed text-neutro-600">{{ b.texto }}</span>
+          </div>
+        }
       </section>
     }
 
@@ -243,6 +268,26 @@
       }
     </app-card>
     }
+
+    <section class="flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-[#F8DDA8] bg-[#FFF7E8] p-8 sm:p-12">
+      <div class="flex max-w-xl flex-col gap-2">
+        <span class="text-3xl font-bold leading-tight text-[#0B1B3F]">¿Quieres llevar {{ p.nombre }} a tu entidad?</span>
+        <span class="text-base text-neutro-600">
+          @if (p.propietario_nombre) {
+            Habla con {{ p.propietario_nombre }}, responsable del producto, y agenda una presentación con el equipo.
+          } @else {
+            Agenda una presentación con el equipo del producto.
+          }
+        </span>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        @if (p.propietario_correo) {
+          <a [href]="'mailto:' + p.propietario_correo + '?subject=' + encodeURIComponent('Interés en ' + p.nombre)"
+            class="flex h-12 items-center rounded-xl bg-[#0B1B3F] px-6 text-base font-semibold text-white hover:brightness-110">Contactar al equipo</a>
+        }
+        <a routerLink="/productos" class="flex h-12 items-center rounded-xl border border-neutro-300 bg-surface px-6 text-base font-semibold text-[#0B1B3F] hover:bg-neutro-50">Ver otros productos</a>
+      </div>
+    </section>
   </div>
 
   <app-modal

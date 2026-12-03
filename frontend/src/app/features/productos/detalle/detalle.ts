@@ -97,6 +97,7 @@ export class DetalleProducto {
   protected readonly ETIQUETAS_TIPO_PRODUCTO = ETIQUETAS_TIPO_PRODUCTO;
 
   protected readonly pestanaActiva = signal('datos');
+  protected readonly encodeURIComponent = encodeURIComponent;
 
   private readonly id = this.ruta.snapshot.paramMap.get('id')!;
   protected readonly cargando = signal(true);
