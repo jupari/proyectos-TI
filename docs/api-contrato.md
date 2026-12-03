@@ -234,7 +234,7 @@ Bloque `resumen_ejecucion` que se reutiliza en varias respuestas:
 | `POST /productos/` | Crea un producto; `codigo` lo genera el servidor (`PRD-0001`). Solo `ADMIN` y `PMO` |
 | `GET /productos/{id}/` | Ficha con nombres resueltos, `proyectos` y `clientes` |
 | `PATCH /productos/{id}/` · `DELETE /productos/{id}/` | Editar y borrado lógico. Solo `ADMIN` y `PMO` |
-| `GET/POST /clientes/` · `GET/PATCH/DELETE /clientes/{id}/` | Catálogo de clientes. Escritura solo `ADMIN` y `PMO` |
+| `GET/POST /clientes/` · `GET/PATCH/DELETE /clientes/{id}/` | Catálogo de clientes, cada uno con sus `productos` (y el `alias` con el que los conoce). `search` busca por nombre, NIT, sector y alias. Escritura solo `ADMIN` y `PMO`. `409` al borrar un cliente que aún usa productos |
 | `GET/POST /clientes-producto/` · `PATCH/DELETE /clientes-producto/{id}/` | Asocia un cliente a un producto (único por par). Filtros: `producto`, `cliente`, `estado` |
 | `POST /proyectos/{id}/crear-producto/` | Crea el producto que deja el proyecto y lo asocia. `409` si ya tiene uno; `403` si no es `ADMIN` o `PMO` |
 

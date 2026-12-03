@@ -223,10 +223,11 @@ def generar_pdf_hoja_de_vida(
     if clientes:
         cuerpo.append(
             _tabla(
-                ["Cliente", "Estado", "Desde", "Versión", "Contrato"],
+                ["Cliente", "Alias de la aplicación", "Estado", "Desde", "Versión", "Contrato"],
                 [
                     [
                         c.cliente.nombre,
+                        c.alias,
                         c.get_estado_display(),
                         _fecha(c.desde),
                         c.version_entregada,
@@ -234,7 +235,7 @@ def generar_pdf_hoja_de_vida(
                     ]
                     for c in clientes
                 ],
-                [0.3, 0.14, 0.14, 0.14, 0.28],
+                [0.22, 0.2, 0.11, 0.12, 0.1, 0.25],
             )
         )
     else:

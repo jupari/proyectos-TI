@@ -166,3 +166,81 @@ def test_solo_admin_y_pmo_crean_el_producto_desde_el_proyecto(roles, cliente):
     respuesta = cliente.post(f"/api/v1/proyectos/{proyecto.id}/crear-producto/")
 
     assert respuesta.status_code == 403
+
+
+def test_un_cliente_usa_varios_productos_con_un_alias_distinto_en_cada_uno(roles, cliente):
+    acme = ClienteFactory(nombre="Acme")
+    portal, facturacion = ProductoFactory(), ProductoFactory()
+    _como(cliente, "PMO")
+
+    uno = cliente.post(
+        "/api/v1/clientes-producto/",
+        {"producto": str(portal.id), "cliente": str(acme.id), "alias": "Portal Acme"},
+        format="json",
+    )
+    dos = cliente.post(
+        "/api/v1/clientes-producto/",
+        {
+            "producto": str(facturacion.id),
+            "cliente": str(acme.id),
+            "alias": "Facturación electrónica",
+        },
+        format="json",
+    )
+    detalle = cliente.get(f"/api/v1/clientes/{acme.id}/")
+
+    assert uno.status_code == 201 and dos.status_code == 201
+    assert uno.data["alias"] == "Portal Acme"
+    assert {p["alias"] for p in detalle.data["productos"]} == {
+        "Portal Acme",
+        "Facturación electrónica",
+    }
+    assert {p["producto_codigo"] for p in detalle.data["productos"]} == {
+        portal.codigo,
+        facturacion.codigo,
+    }
+
+
+def test_el_alias_se_ve_en_la_ficha_del_producto_y_se_busca_en_clientes(roles, cliente):
+    producto = ProductoFactory()
+    acme = ClienteFactory(nombre="Acme")
+    otro = ClienteFactory(nombre="Zeta")
+    ProductoClienteFactory(producto=producto, cliente=acme, alias="Portal Acme")
+    ProductoClienteFactory(producto=producto, cliente=otro)
+    _como(cliente, "CONSULTA")
+
+    ficha = cliente.get(f"/api/v1/productos/{producto.id}/")
+    busqueda = cliente.get("/api/v1/clientes/", {"search": "Portal Acme"})
+
+    assert {c["cliente_nombre"]: c["alias"] for c in ficha.data["clientes"]} == {
+        "Acme": "Portal Acme",
+        "Zeta": "",
+    }
+    assert [c["nombre"] for c in busqueda.data["results"]] == ["Acme"]
+
+
+def test_se_edita_el_alias_de_un_cliente_ya_asociado(roles, cliente):
+    asociacion = ProductoClienteFactory(alias="")
+    _como(cliente, "PMO")
+
+    respuesta = cliente.patch(
+        f"/api/v1/clientes-producto/{asociacion.id}/", {"alias": "Mi portal"}, format="json"
+    )
+
+    assert respuesta.status_code == 200 and respuesta.data["alias"] == "Mi portal"
+
+
+def test_no_se_borra_un_cliente_que_usa_productos(roles, cliente):
+    acme = ClienteFactory(nombre="Acme")
+    asociacion = ProductoClienteFactory(cliente=acme)
+    libre = ClienteFactory(nombre="Libre")
+    _como(cliente, "PMO")
+
+    bloqueado = cliente.delete(f"/api/v1/clientes/{acme.id}/")
+    cliente.delete(f"/api/v1/clientes-producto/{asociacion.id}/")
+    ya_sin_productos = cliente.delete(f"/api/v1/clientes/{acme.id}/")
+    sin_uso = cliente.delete(f"/api/v1/clientes/{libre.id}/")
+
+    assert bloqueado.status_code == 409
+    assert "usa 1 producto" in str(bloqueado.data)
+    assert ya_sin_productos.status_code == 204 and sin_uso.status_code == 204

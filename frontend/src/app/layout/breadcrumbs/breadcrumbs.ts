@@ -12,6 +12,7 @@ const ETIQUETAS_SEGMENTO: Record<string, string> = {
   tablero: 'Tablero',
   proyectos: 'Proyectos',
   productos: 'Productos',
+  clientes: 'Clientes',
   tareas: 'Tareas',
   ejecucion: 'Ejecución',
   registros: 'Registros',

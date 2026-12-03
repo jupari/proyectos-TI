@@ -131,6 +131,7 @@
             <thead>
               <tr class="text-xs uppercase tracking-wide text-neutro-500">
                 <th class="py-2 pr-4 font-semibold">Cliente</th>
+                <th class="py-2 pr-4 font-semibold">Alias de la aplicación</th>
                 <th class="py-2 pr-4 font-semibold">Estado</th>
                 <th class="py-2 pr-4 font-semibold">Desde</th>
                 <th class="py-2 pr-4 font-semibold">Versión</th>
@@ -142,6 +143,7 @@
               @for (c of p.clientes; track c.id) {
                 <tr class="border-t border-neutro-100">
                   <td class="py-2 pr-4 font-medium text-neutro-800">{{ c.cliente_nombre }}</td>
+                  <td class="py-2 pr-4">{{ c.alias || '—' }}</td>
                   <td class="py-2 pr-4">
                     <app-badge
                       [valor]="c.estado"
@@ -153,6 +155,13 @@
                   <td class="py-2 pr-4">{{ c.referencia_contrato || '—' }}</td>
                   <td class="py-2 text-right">
                     @if (puedeEditar()) {
+                      <button
+                        type="button"
+                        class="mr-3 text-sm font-medium text-primario-700 hover:underline"
+                        (click)="abrirDialogo(c)"
+                      >
+                        Editar
+                      </button>
                       <button
                         type="button"
                         class="text-sm font-medium text-peligro hover:underline"
@@ -172,14 +181,20 @@
     }
   </div>
 
-  <app-modal [abierto]="dialogoAbierto()" titulo="Asociar cliente" (cerrar)="cerrarDialogo()">
+  <app-modal
+    [abierto]="dialogoAbierto()"
+    [titulo]="editandoAsociacion() ? 'Editar: ' + nombreAsociacion() : 'Asociar cliente'"
+    (cerrar)="cerrarDialogo()"
+  >
     <div class="flex flex-col gap-4">
       @if (errorDialogo()) {
         <p class="rounded-panel border border-peligro/30 bg-peligro/5 px-3 py-2 text-sm text-peligro">
           {{ errorDialogo() }}
         </p>
       }
-      @if (!crearCliente()) {
+      @if (editandoAsociacion()) {
+        <!-- Se edita lo de la asociación; el cliente no cambia. -->
+      } @else if (!crearCliente()) {
         <app-select
           etiqueta="Cliente *"
           placeholder="Elija un cliente"
@@ -224,6 +239,14 @@
           Mejor elegir uno existente
         </button>
       }
+      <app-input
+        etiqueta="Alias de la aplicación"
+        placeholder="Por ejemplo, Portal Acme"
+        ayuda="Cómo llama este cliente a la aplicación. El producto es el mismo; el alias sirve para reconocerlo en cada cliente."
+        [ngModel]="clienteAlias()"
+        (ngModelChange)="clienteAlias.set($event)"
+        name="clienteAlias"
+      />
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <app-datepicker
           etiqueta="Lo usa desde"
@@ -254,7 +277,9 @@
       </div>
       <div class="flex justify-end gap-3">
         <app-boton variante="secundario" (clic)="cerrarDialogo()">Cancelar</app-boton>
-        <app-boton [cargando]="guardandoCliente()" (clic)="guardarCliente()">Asociar</app-boton>
+        <app-boton [cargando]="guardandoCliente()" (clic)="guardarCliente()">
+          {{ editandoAsociacion() ? 'Guardar' : 'Asociar' }}
+        </app-boton>
       </div>
     </div>
   </app-modal>

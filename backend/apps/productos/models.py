@@ -95,6 +95,8 @@ class ProductoCliente(ModeloBase):
 
     producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="clientes")
     cliente = models.ForeignKey(Cliente, on_delete=models.CASCADE, related_name="productos")
+    # Cómo llama este cliente a la aplicación (p. ej. «Portal Acme»); el producto es el mismo.
+    alias = models.CharField(max_length=150, blank=True)
     desde = models.DateField(null=True, blank=True)
     version_entregada = models.CharField(max_length=30, blank=True)
     referencia_contrato = models.CharField(max_length=200, blank=True)

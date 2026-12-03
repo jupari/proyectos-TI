@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
+from apps.core.exceptions import ErrorConflicto
 from apps.core.permissions import EsPmoOAdminOSoloLectura
 from apps.core.roles import codigos_roles_de
 from apps.core.views import ViewSetBase
@@ -251,13 +252,22 @@ class ProductoViewSet(ViewSetBase):
 
 
 class ClienteViewSet(ViewSetBase):
-    queryset = Cliente.objects.all()
+    queryset = Cliente.objects.prefetch_related("productos__producto")
     serializer_lectura_class = ClienteSerializer
     serializer_escritura_class = ClienteSerializer
     permission_classes = [EsPmoOAdminOSoloLectura]
     filterset_class = FiltroCliente
-    search_fields = ["nombre", "nit", "sector"]
+    search_fields = ["nombre", "nit", "sector", "productos__alias"]
     ordering_fields = ["nombre", "sector"]
+
+    def perform_destroy(self, instance):
+        usados = instance.productos.filter(activo=True, producto__activo=True).count()
+        if usados:
+            raise ErrorConflicto(
+                f"No se puede quitar a «{instance.nombre}»: usa {usados} producto(s). "
+                "Quítelo primero de cada producto."
+            )
+        super().perform_destroy(instance)
 
 
 class ProductoClienteViewSet(ViewSetBase):

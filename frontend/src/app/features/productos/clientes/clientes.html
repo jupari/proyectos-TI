@@ -1,0 +1,203 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <h1 class="text-2xl font-bold text-neutro-900">Clientes</h1>
+      <p class="mt-1 text-sm text-neutro-500">
+        Quién usa cada producto. Un cliente puede usar varios productos y un producto puede estar en varios
+        clientes; cada cliente puede conocer la aplicación con su propio alias.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <app-boton variante="secundario" routerLink="/productos">« Productos</app-boton>
+      @if (puedeCrear()) {
+        <app-boton (clic)="abrirCliente()">+ Nuevo cliente</app-boton>
+      }
+    </div>
+  </div>
+
+  <div class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta">
+    <app-input
+      etiqueta="Buscar"
+      placeholder="Nombre, NIT, sector o alias de la aplicación…"
+      [ngModel]="busqueda()"
+      (ngModelChange)="busqueda.set($event)"
+      (keydown.enter)="cargar()"
+    />
+  </div>
+
+  @if (cargando()) {
+    <div class="h-40 animate-pulse rounded-panel bg-neutro-100"></div>
+  } @else if (clientes().length === 0) {
+    <app-estado-vacio
+      mensaje="Aún no hay clientes. Cree el primero con «Nuevo cliente» o desde la ficha de un producto."
+    />
+  } @else {
+    <div class="overflow-x-auto rounded-panel border border-neutro-200 bg-surface shadow-tarjeta">
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr class="bg-primario-50 text-xs uppercase tracking-wide text-primario-800">
+            <th class="px-4 py-2.5 font-semibold">Cliente</th>
+            <th class="px-4 py-2.5 font-semibold">Contacto</th>
+            <th class="px-4 py-2.5 font-semibold">Productos y alias</th>
+            <th class="px-4 py-2.5"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of clientes(); track c.id) {
+            <tr class="border-t border-neutro-100 align-top">
+              <td class="px-4 py-3">
+                <span class="font-medium text-neutro-900">{{ c.nombre }}</span>
+                <span class="block text-xs text-neutro-500">
+                  {{ c.nit || 'Sin NIT' }}{{ c.sector ? ' · ' + c.sector : '' }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-neutro-700">
+                @if (c.contacto_nombre || c.contacto_correo || c.contacto_telefono) {
+                  {{ c.contacto_nombre }}
+                  @if (c.contacto_correo) {
+                    <span class="block text-xs text-neutro-500">{{ c.contacto_correo }}</span>
+                  }
+                  @if (c.contacto_telefono) {
+                    <span class="block text-xs text-neutro-500">{{ c.contacto_telefono }}</span>
+                  }
+                } @else {
+                  <span class="text-neutro-400">—</span>
+                }
+              </td>
+              <td class="px-4 py-3">
+                @if (c.productos.length === 0) {
+                  <span class="text-neutro-400">Sin productos asignados</span>
+                } @else {
+                  <ul class="flex flex-col gap-1">
+                    @for (p of c.productos; track p.id) {
+                      <li>
+                        <a
+                          [routerLink]="['/productos', p.producto]"
+                          class="font-medium text-primario-700 hover:underline"
+                          >{{ p.producto_codigo }} · {{ p.producto_nombre }}</a
+                        >
+                        @if (p.alias) {
+                          <span class="text-neutro-600"> — lo llaman «{{ p.alias }}»</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-right">
+                @if (puedeEditar()) {
+                  <button type="button" class="mr-3 font-medium text-primario-700 hover:underline" (click)="abrirProducto(c)">
+                    Asignar producto
+                  </button>
+                  <button type="button" class="mr-3 font-medium text-neutro-700 hover:underline" (click)="abrirCliente(c)">
+                    Editar
+                  </button>
+                  <button type="button" class="font-medium text-peligro hover:underline" (click)="quitarCliente(c)">
+                    Quitar
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<app-modal
+  [abierto]="dialogoClienteAbierto()"
+  [titulo]="editandoCliente() ? 'Editar cliente' : 'Nuevo cliente'"
+  tamano="lg"
+  (cerrar)="dialogoClienteAbierto.set(false)"
+>
+  <div class="flex flex-col gap-4">
+    @if (errorDialogo()) {
+      <p class="rounded-panel border border-peligro/30 bg-peligro/5 px-3 py-2 text-sm text-peligro">
+        {{ errorDialogo() }}
+      </p>
+    }
+    <app-input etiqueta="Nombre *" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" name="nombre" />
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <app-input etiqueta="NIT" [ngModel]="nit()" (ngModelChange)="nit.set($event)" name="nit" />
+      <app-input etiqueta="Sector" [ngModel]="sector()" (ngModelChange)="sector.set($event)" name="sector" />
+    </div>
+    <p class="text-xs text-neutro-500">Solo contactos de trabajo.</p>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <app-input
+        etiqueta="Contacto"
+        [ngModel]="contactoNombre()"
+        (ngModelChange)="contactoNombre.set($event)"
+        name="contactoNombre"
+      />
+      <app-input
+        etiqueta="Correo"
+        tipo="email"
+        [ngModel]="contactoCorreo()"
+        (ngModelChange)="contactoCorreo.set($event)"
+        name="contactoCorreo"
+      />
+      <app-input
+        etiqueta="Teléfono"
+        [ngModel]="contactoTelefono()"
+        (ngModelChange)="contactoTelefono.set($event)"
+        name="contactoTelefono"
+      />
+    </div>
+    <div class="flex justify-end gap-3">
+      <app-boton variante="secundario" (clic)="dialogoClienteAbierto.set(false)">Cancelar</app-boton>
+      <app-boton [cargando]="guardando()" (clic)="guardarCliente()">Guardar</app-boton>
+    </div>
+  </div>
+</app-modal>
+
+<app-modal
+  [abierto]="dialogoProductoAbierto()"
+  [titulo]="'Asignar un producto a ' + (clienteDelDialogo()?.nombre ?? '')"
+  tamano="lg"
+  (cerrar)="dialogoProductoAbierto.set(false)"
+>
+  <div class="flex flex-col gap-4">
+    @if (errorDialogo()) {
+      <p class="rounded-panel border border-peligro/30 bg-peligro/5 px-3 py-2 text-sm text-peligro">
+        {{ errorDialogo() }}
+      </p>
+    }
+    <app-select
+      etiqueta="Producto *"
+      placeholder="Elija un producto"
+      [opciones]="opcionesProducto()"
+      [ngModel]="productoElegido()"
+      (ngModelChange)="alElegirProducto($event)"
+      name="producto"
+    />
+    <app-input
+      etiqueta="Alias de la aplicación"
+      placeholder="Por ejemplo, Portal Acme"
+      ayuda="Cómo llama este cliente a la aplicación. El producto es el mismo."
+      [ngModel]="alias()"
+      (ngModelChange)="alias.set($event)"
+      name="alias"
+    />
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <app-datepicker etiqueta="Lo usa desde" [ngModel]="desde()" (ngModelChange)="desde.set($event)" name="desde" />
+      <app-input
+        etiqueta="Versión entregada"
+        [ngModel]="version()"
+        (ngModelChange)="version.set($event)"
+        name="version"
+      />
+      <app-input
+        etiqueta="Contrato o licencia"
+        [ngModel]="contrato()"
+        (ngModelChange)="contrato.set($event)"
+        name="contrato"
+      />
+      <app-select etiqueta="Estado" [opciones]="opcionesEstado" [ngModel]="estado()" (ngModelChange)="estado.set($event)" name="estado" />
+    </div>
+    <div class="flex justify-end gap-3">
+      <app-boton variante="secundario" (clic)="dialogoProductoAbierto.set(false)">Cancelar</app-boton>
+      <app-boton [cargando]="guardando()" (clic)="guardarProducto()">Asignar</app-boton>
+    </div>
+  </div>
+</app-modal>

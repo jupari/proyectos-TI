@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import {
+  ClienteProducto,
   ErrorApi,
   ETIQUETAS_CICLO_VIDA_PRODUCTO,
   ETIQUETAS_CRITICIDAD_PRODUCTO,
@@ -144,6 +145,10 @@ export class DetalleProducto {
   protected readonly clienteVersion = signal('');
   protected readonly clienteContrato = signal('');
   protected readonly clienteEstado = signal('ACTIVO');
+  protected readonly clienteAlias = signal('');
+  /** Id de la asociación que se está editando; `null` cuando se asocia un cliente nuevo. */
+  protected readonly editandoAsociacion = signal<string | null>(null);
+  protected readonly nombreAsociacion = signal('');
   protected readonly crearCliente = signal(false);
   protected readonly nuevoNombre = signal('');
   protected readonly nuevoNit = signal('');
@@ -167,12 +172,15 @@ export class DetalleProducto {
     });
   }
 
-  protected abrirDialogo(): void {
+  protected abrirDialogo(asociacion?: ClienteProducto): void {
+    this.editandoAsociacion.set(asociacion?.id ?? null);
+    this.nombreAsociacion.set(asociacion?.cliente_nombre ?? '');
     this.clienteElegido.set(null);
-    this.clienteDesde.set(null);
-    this.clienteVersion.set(this.producto()?.version_actual ?? '');
-    this.clienteContrato.set('');
-    this.clienteEstado.set('ACTIVO');
+    this.clienteAlias.set(asociacion?.alias ?? '');
+    this.clienteDesde.set(asociacion?.desde ?? null);
+    this.clienteVersion.set(asociacion?.version_entregada ?? this.producto()?.version_actual ?? '');
+    this.clienteContrato.set(asociacion?.referencia_contrato ?? '');
+    this.clienteEstado.set(asociacion?.estado ?? 'ACTIVO');
     this.crearCliente.set(false);
     this.nuevoNombre.set('');
     this.nuevoNit.set('');
@@ -193,6 +201,20 @@ export class DetalleProducto {
 
   protected guardarCliente(): void {
     this.errorDialogo.set('');
+    const editando = this.editandoAsociacion();
+    if (editando) {
+      this.guardandoCliente.set(true);
+      this.clientesProductoService.actualizar(editando, this.cuerpoAsociacion()).subscribe({
+        next: () => {
+          this.guardandoCliente.set(false);
+          this.dialogoAbierto.set(false);
+          this.toast.mostrar({ tipo: 'exito', mensaje: 'Cambios guardados.' });
+          this.cargar();
+        },
+        error: (e: unknown) => this.fallo(e, 'No se pudieron guardar los cambios.'),
+      });
+      return;
+    }
     if (this.crearCliente()) {
       if (!this.nuevoNombre().trim()) {
         this.errorDialogo.set('Escriba el nombre del cliente.');
@@ -220,16 +242,19 @@ export class DetalleProducto {
     this.asociar(elegido);
   }
 
+  private cuerpoAsociacion(): Partial<ClienteProducto> {
+    return {
+      alias: this.clienteAlias().trim(),
+      desde: this.clienteDesde(),
+      version_entregada: this.clienteVersion().trim(),
+      referencia_contrato: this.clienteContrato().trim(),
+      estado: this.clienteEstado() as never,
+    };
+  }
+
   private asociar(clienteId: string): void {
     this.clientesProductoService
-      .crear({
-        producto: this.id,
-        cliente: clienteId,
-        desde: this.clienteDesde(),
-        version_entregada: this.clienteVersion().trim(),
-        referencia_contrato: this.clienteContrato().trim(),
-        estado: this.clienteEstado() as never,
-      })
+      .crear({ producto: this.id, cliente: clienteId, ...this.cuerpoAsociacion() })
       .subscribe({
         next: () => {
           this.guardandoCliente.set(false);

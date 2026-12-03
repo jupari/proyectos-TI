@@ -49,6 +49,8 @@ export interface ClienteProducto extends ModeloBase {
   producto: string;
   cliente: string;
   cliente_nombre: string;
+  /** Cómo llama este cliente a la aplicación; el producto es el mismo. */
+  alias: string;
   desde: string | null;
   version_entregada: string;
   referencia_contrato: string;
@@ -102,6 +104,17 @@ export interface ProductoEscritura {
   sla: string;
 }
 
+/** Un producto que usa el cliente, con el alias con el que lo conoce. */
+export interface ProductoDeCliente {
+  /** Id de la asociación (`ClienteProducto`). */
+  id: string;
+  producto: string;
+  producto_codigo: string;
+  producto_nombre: string;
+  alias: string;
+  estado: EstadoProductoCliente;
+}
+
 export interface Cliente extends ModeloBase {
   nombre: string;
   nit: string;
@@ -109,6 +122,7 @@ export interface Cliente extends ModeloBase {
   contacto_nombre: string;
   contacto_correo: string;
   contacto_telefono: string;
+  productos: ProductoDeCliente[];
 }
 
 /** `GET /productos/{id}/historia-horas/`: horas aprobadas de todos los proyectos del producto.

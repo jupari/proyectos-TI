@@ -7,12 +7,13 @@
         invirtió en construirlo.
       </p>
     </div>
-    @if (puedeCrear()) {
-      <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <app-boton variante="secundario" routerLink="/productos/clientes">Clientes</app-boton>
+      @if (puedeCrear()) {
         <app-boton variante="secundario" (clic)="abrirMigracion()">Proyectos sin producto</app-boton>
         <app-boton routerLink="/productos/nuevo">+ Nuevo producto</app-boton>
-      </div>
-    }
+      }
+    </div>
   </div>
 
   @if (alertasAccesos(); as alertas) {

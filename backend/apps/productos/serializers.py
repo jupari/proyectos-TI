@@ -21,6 +21,10 @@ from .services import alertas_de_acceso, parece_contener_un_secreto
 
 
 class ClienteSerializer(serializers.ModelSerializer):
+    """El cliente con los productos que usa y el alias con el que los conoce."""
+
+    productos = serializers.SerializerMethodField()
+
     class Meta:
         model = Cliente
         fields = [
@@ -31,7 +35,23 @@ class ClienteSerializer(serializers.ModelSerializer):
             "contacto_nombre",
             "contacto_correo",
             "contacto_telefono",
+            "productos",
             "activo",
+        ]
+
+    def get_productos(self, obj) -> list[dict]:
+        return [
+            {
+                "id": str(a.id),
+                "producto": str(a.producto_id),
+                "producto_codigo": a.producto.codigo,
+                "producto_nombre": a.producto.nombre,
+                "alias": a.alias,
+                "estado": a.estado,
+            }
+            for a in obj.productos.filter(activo=True, producto__activo=True).select_related(
+                "producto"
+            )
         ]
 
 
@@ -45,6 +65,7 @@ class ProductoClienteSerializer(serializers.ModelSerializer):
             "producto",
             "cliente",
             "cliente_nombre",
+            "alias",
             "desde",
             "version_entregada",
             "referencia_contrato",

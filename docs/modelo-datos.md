@@ -473,7 +473,8 @@ Plan completo en `docs/plan/fase-16-hoja-de-vida-producto.md`. Esta es la primer
 `nombre` (único), `nit`, `sector`, `contacto_nombre`, `contacto_correo`, `contacto_telefono`.
 
 ### `ProductoCliente` — qué cliente usa el producto
-`producto` (FK), `cliente` (FK), `desde`, `version_entregada`, `referencia_contrato`,
+`producto` (FK), `cliente` (FK), `alias` (cómo llama ese cliente a la aplicación; el producto es el mismo),
+`desde`, `version_entregada`, `referencia_contrato`,
 `estado` (`ACTIVO` \| `SUSPENDIDO` \| `FINALIZADO`), `notas`. Único por (`producto`, `cliente`).
 
 ### Relación con el proyecto
