@@ -38,7 +38,11 @@ describe('ProyectosService', () => {
       `${environment.apiBaseUrl}/proyectos/abc-123/cambiar-estado/`,
     );
     expect(peticion.request.method).toBe('POST');
-    expect(peticion.request.body).toEqual({ estado: 'PLANEACION', observacion: 'listo' });
+    expect(peticion.request.body).toEqual({
+      estado: 'PLANEACION',
+      observacion: 'listo',
+      justificacion_hoja_de_vida: '',
+    });
     peticion.flush({});
   });
 
