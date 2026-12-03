@@ -21,19 +21,20 @@ import { Input } from '../../../shared/ui/input/input';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { Switch } from '../../../shared/ui/switch/switch';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
-import { ColumnaTabla, Tabla } from '../../../shared/ui/tabla/tabla';
 import { AccesosService, ProductosService } from '../data/productos.service';
 
 function opciones(etiquetas: Record<string, string>): OpcionSelect[] {
   return Object.entries(etiquetas).map(([valor, etiqueta]) => ({ valor, etiqueta }));
 }
 
+const PORTADAS = ['#1E3A8A', '#0F766E', '#4338CA', '#9A3412', '#334155', '#0E7490'];
+
 /** Catálogo de productos: lo que dejan los proyectos y cada uno con su hoja de vida. */
 @Component({
   selector: 'app-lista-productos',
   templateUrl: './lista.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Tabla, Boton, Badge, Input, Modal, Select, Switch, EtiquetaEnumPipe],
+  imports: [FormsModule, RouterLink, Boton, Badge, Input, Modal, Select, Switch, EtiquetaEnumPipe],
 })
 export class ListaProductos {
   private readonly productosService = inject(ProductosService);
@@ -131,17 +132,34 @@ export class ListaProductos {
     });
   }
 
-  protected readonly columnas: ColumnaTabla<Producto>[] = [
-    { clave: 'codigo', titulo: 'Código', ordenable: false, ancho: '110px' },
-    { clave: 'nombre', titulo: 'Producto' },
-    { clave: 'tipo', titulo: 'Tipo' },
-    { clave: 'ciclo_vida', titulo: 'Ciclo de vida' },
-    { clave: 'criticidad', titulo: 'Criticidad' },
-    { clave: 'version_actual', titulo: 'Versión' },
-    { clave: 'proyectos', titulo: 'Proyectos', alinear: 'derecha' },
-    { clave: 'clientes', titulo: 'Clientes', alinear: 'derecha' },
-    { clave: 'acciones', titulo: '', alinear: 'derecha' },
-  ];
+  protected readonly vista = signal<'mosaico' | 'carrusel'>('mosaico');
+  protected readonly indice = signal(0);
+  protected readonly productos = computed(() => this.respuesta()?.results ?? []);
+  protected readonly totalPaginas = computed(() =>
+    Math.max(1, Math.ceil((this.respuesta()?.count ?? 0) / 25)),
+  );
+
+  protected cambiarVista(vista: 'mosaico' | 'carrusel'): void {
+    this.vista.set(vista);
+    this.indice.set(0);
+  }
+
+  protected mover(paso: number): void {
+    const maximo = Math.max(0, this.productos().length - 1);
+    this.indice.set(Math.min(maximo, Math.max(0, this.indice() + paso)));
+  }
+
+  /** Color de portada estable por producto (el mismo código siempre da el mismo color). */
+  protected portada(producto: Producto): string {
+    let suma = 0;
+    for (const c of producto.codigo) suma += c.charCodeAt(0);
+    const color = PORTADAS[suma % PORTADAS.length];
+    return `${color} radial-gradient(circle at 85% 20%, rgba(255,255,255,.16) 0 60px, transparent 61px), radial-gradient(circle at 100% 100%, rgba(255,255,255,.08) 0 110px, transparent 111px)`;
+  }
+
+  protected monograma(nombre: string): string {
+    return nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+  }
 
   /** Accesos vencidos o sin responsable; solo para quien puede verlos. */
   protected readonly alertasAccesos = signal<ResumenAlertasAccesos | null>(null);
@@ -181,6 +199,7 @@ export class ListaProductos {
 
   protected aplicarFiltros(): void {
     this.paginaActual.set(1);
+    this.indice.set(0);
     this.cargar();
   }
 

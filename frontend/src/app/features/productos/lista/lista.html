@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <div>
-      <h1 class="text-2xl font-bold text-neutro-900">Productos</h1>
+      <h1 class="text-2xl font-bold text-primario-900">Catálogo de productos</h1>
       <p class="mt-1 text-sm text-neutro-500">
         Lo que dejan los proyectos, cada uno con su hoja de vida: quién lo usa, dónde está y qué se
         invirtió en construirlo.
@@ -68,52 +68,101 @@
     </div>
   </div>
 
-  <ng-template #colNombre let-fila>
-    <a [routerLink]="['/productos', fila.id]" class="font-medium text-primario-700 hover:underline">
-      {{ fila.nombre }}
-    </a>
-  </ng-template>
-  <ng-template #colTipo let-fila>{{ fila.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}</ng-template>
-  <ng-template #colCiclo let-fila>
-    <app-badge
-      [valor]="fila.ciclo_vida"
-      [etiqueta]="fila.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO"
-    />
-  </ng-template>
-  <ng-template #colCriticidad let-fila>
-    <app-badge
-      [valor]="fila.criticidad"
-      [etiqueta]="fila.criticidad | etiquetaEnum: ETIQUETAS_CRITICIDAD_PRODUCTO"
-    />
-  </ng-template>
-  <ng-template #colVersion let-fila>{{ fila.version_actual || '—' }}</ng-template>
-  <ng-template #colProyectos let-fila>{{ fila.proyectos.length }}</ng-template>
-  <ng-template #colClientes let-fila>{{ fila.clientes.length }}</ng-template>
-  <ng-template #colAcciones let-fila>
-    <a [routerLink]="['/productos', fila.id]" class="text-sm font-medium text-primario-700 hover:text-primario-800 hover:underline">
-      Ver
-    </a>
-  </ng-template>
+  <div class="flex items-center justify-between text-sm text-neutro-600">
+    <span>{{ respuesta()?.count ?? 0 }} {{ respuesta()?.count === 1 ? 'producto' : 'productos' }}</span>
+    <div class="flex items-center gap-3">
+      @if (vista() === 'carrusel' && productos().length > 1) {
+        <div class="flex gap-2">
+          <button type="button" class="grid h-10 w-10 place-items-center rounded-full border border-neutro-300 bg-surface text-primario-900 hover:bg-neutro-100" aria-label="Anterior" (click)="mover(-1)">‹</button>
+          <button type="button" class="grid h-10 w-10 place-items-center rounded-full border border-neutro-300 bg-surface text-primario-900 hover:bg-neutro-100" aria-label="Siguiente" (click)="mover(1)">›</button>
+        </div>
+      }
+      <div role="group" aria-label="Tipo de vista" class="flex gap-1 rounded-xl border border-neutro-200 bg-surface p-1">
+        <button type="button" [attr.aria-pressed]="vista() === 'mosaico'" (click)="cambiarVista('mosaico')"
+          class="h-9 rounded-lg px-3 text-sm font-semibold"
+          [class]="vista() === 'mosaico' ? 'bg-primario-900 text-white' : 'text-neutro-700 hover:bg-neutro-100'">Mosaico</button>
+        <button type="button" [attr.aria-pressed]="vista() === 'carrusel'" (click)="cambiarVista('carrusel')"
+          class="h-9 rounded-lg px-3 text-sm font-semibold"
+          [class]="vista() === 'carrusel' ? 'bg-primario-900 text-white' : 'text-neutro-700 hover:bg-neutro-100'">Carrusel</button>
+      </div>
+    </div>
+  </div>
 
-  <app-tabla
-    [columnas]="[
-      columnas[0],
-      { clave: 'nombre', titulo: 'Producto', plantilla: colNombre },
-      { clave: 'tipo', titulo: 'Tipo', plantilla: colTipo },
-      { clave: 'ciclo_vida', titulo: 'Ciclo de vida', plantilla: colCiclo },
-      { clave: 'criticidad', titulo: 'Criticidad', plantilla: colCriticidad },
-      { clave: 'version_actual', titulo: 'Versión', plantilla: colVersion },
-      { clave: 'proyectos', titulo: 'Proyectos', alinear: 'derecha', plantilla: colProyectos },
-      { clave: 'clientes', titulo: 'Clientes', alinear: 'derecha', plantilla: colClientes },
-      { clave: 'acciones', titulo: '', alinear: 'derecha', plantilla: colAcciones }
-    ]"
-    [filas]="respuesta()?.results ?? []"
-    [cargando]="cargando()"
-    [respuesta]="respuesta()"
-    [paginaActual]="paginaActual()"
-    mensajeVacio="Aún no hay productos. Se crean desde un proyecto o con «Nuevo producto»."
-    (cambioPagina)="alCambiarPagina($event)"
-  />
+  @if (cargando() && productos().length === 0) {
+    <div class="h-48 animate-pulse rounded-panel bg-neutro-100"></div>
+  } @else if (productos().length === 0) {
+    <div class="rounded-panel border border-dashed border-neutro-300 bg-surface p-12 text-center text-neutro-500">
+      Aún no hay productos. Se crean desde un proyecto o con «Nuevo producto».
+    </div>
+  } @else if (vista() === 'mosaico') {
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
+      @for (p of productos(); track p.id) {
+        <a [routerLink]="['/productos', p.id]" [attr.aria-label]="'Ver ' + p.nombre"
+          class="flex flex-col overflow-hidden rounded-2xl border border-neutro-200 bg-surface text-left transition hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <div class="flex h-36 flex-col justify-between p-5 text-white" [style.background]="portada(p)">
+            <span class="text-xs font-semibold tracking-wider text-white/85">{{ p.codigo }}</span>
+            <span class="text-5xl font-bold leading-none tracking-tight">{{ monograma(p.nombre) }}</span>
+          </div>
+          <div class="flex flex-1 flex-col gap-3 p-5">
+            <div class="flex flex-wrap gap-1.5">
+              <app-badge [valor]="p.ciclo_vida" [etiqueta]="p.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO" />
+              <app-badge [valor]="p.criticidad" [etiqueta]="'Criticidad ' + (p.criticidad | etiquetaEnum: ETIQUETAS_CRITICIDAD_PRODUCTO).toLowerCase()" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <span class="text-xl font-bold text-primario-900">{{ p.nombre }}</span>
+              <span class="line-clamp-2 text-sm text-neutro-600">{{ p.descripcion || 'Sin descripción todavía.' }}</span>
+            </div>
+            <div class="mt-auto flex items-center justify-between border-t border-neutro-100 pt-3 text-sm text-neutro-600">
+              <span>{{ p.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}{{ p.version_actual ? ' · v' + p.version_actual : '' }}</span>
+              <span class="font-semibold text-primario-700">Ver producto →</span>
+            </div>
+          </div>
+        </a>
+      }
+    </div>
+  } @else {
+    <div class="flex flex-col gap-6">
+      <div class="overflow-hidden px-1 pb-6 pt-2">
+        <div class="flex gap-6 transition-transform duration-500" [style.transform]="'translateX(-' + indice() * 424 + 'px)'">
+          @for (p of productos(); track p.id; let i = $index) {
+            <a [routerLink]="['/productos', p.id]" [attr.aria-label]="'Ver ' + p.nombre"
+              class="flex w-[400px] shrink-0 flex-col overflow-hidden rounded-3xl border border-neutro-200 bg-surface transition hover:shadow-xl"
+              [class.opacity-60]="i !== indice()">
+              <div class="flex h-72 flex-col justify-between p-6 text-white" [style.background]="portada(p)">
+                <span class="text-xs font-semibold tracking-wider text-white/85">{{ p.codigo }}</span>
+                <div class="flex flex-col gap-2">
+                  <span class="text-4xl font-bold leading-none">{{ p.nombre }}</span>
+                  <span class="line-clamp-3 text-sm text-white/90">{{ p.descripcion || 'Sin descripción todavía.' }}</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 px-6 py-4">
+                <div class="flex flex-wrap gap-1.5">
+                  <app-badge [valor]="p.ciclo_vida" [etiqueta]="p.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO" />
+                  <app-badge [valor]="p.criticidad" [etiqueta]="p.criticidad | etiquetaEnum: ETIQUETAS_CRITICIDAD_PRODUCTO" />
+                </div>
+                <span class="text-sm font-semibold text-primario-700">Ver →</span>
+              </div>
+            </a>
+          }
+        </div>
+      </div>
+      <div class="flex justify-center gap-2">
+        @for (p of productos(); track p.id; let i = $index) {
+          <button type="button" [attr.aria-label]="'Ir a ' + p.nombre" (click)="indice.set(i)"
+            class="h-2.5 rounded-full transition-all"
+            [class]="i === indice() ? 'w-8 bg-primario-900' : 'w-2.5 bg-neutro-300'"></button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (totalPaginas() > 1) {
+    <div class="flex items-center justify-center gap-3 text-sm text-neutro-600">
+      <app-boton variante="secundario" [disabled]="paginaActual() <= 1" (clic)="alCambiarPagina(paginaActual() - 1)">Anterior</app-boton>
+      <span>Página {{ paginaActual() }} de {{ totalPaginas() }}</span>
+      <app-boton variante="secundario" [disabled]="paginaActual() >= totalPaginas()" (clic)="alCambiarPagina(paginaActual() + 1)">Siguiente</app-boton>
+    </div>
+  }
 </div>
 
 <app-modal
