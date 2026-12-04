@@ -64,41 +64,61 @@
     </section>
 
     @if (p.proposito) {
-      <section class="flex flex-col gap-4 rounded-3xl border border-neutro-200 bg-surface p-8 sm:p-10">
-        <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">Nuestro propósito</span>
-        <p class="max-w-4xl whitespace-pre-line text-xl font-medium leading-loose text-[#0B1B3F] sm:text-2xl sm:leading-[1.7]">“{{ p.proposito }}”</p>
-      </section>
-    }
-
-    @if (p.beneficios.length > 0) {
-      <section class="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
-        @for (b of p.beneficios; track $index; let i = $index) {
-          <div class="flex flex-col gap-3.5 rounded-2xl border border-neutro-200 bg-surface p-7">
-            <span class="grid h-12 w-12 place-items-center rounded-xl bg-primario-50 text-lg font-bold text-primario-700">0{{ i + 1 }}</span>
-            <span class="text-xl font-bold text-[#0B1B3F]">{{ b.titulo }}</span>
-            <span class="text-sm leading-relaxed text-neutro-600">{{ b.texto }}</span>
+      <section class="grid grid-cols-1 gap-10 rounded-3xl border border-neutro-200 bg-surface p-8 sm:p-10"
+        [class]="p.beneficios.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''">
+        <div class="flex flex-col gap-5">
+          <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">Nuestro propósito</span>
+          @for (par of parrafosProposito(); track $index; let primero = $first) {
+            <p class="max-w-3xl"
+              [class]="primero ? 'text-xl font-medium leading-relaxed text-[#0B1B3F]' : 'text-base leading-relaxed text-neutro-600'">
+              @for (s of par; track $index) {
+                @if (s.negrita) {
+                  <strong class="font-bold">{{ s.t }}</strong>
+                } @else {
+                  {{ s.t }}
+                }
+              }
+            </p>
+          }
+        </div>
+        @if (p.beneficios.length > 0) {
+          <div class="flex flex-col gap-3">
+            <span class="text-xs font-semibold uppercase tracking-widest text-neutro-500">Garantizamos</span>
+            @for (b of p.beneficios; track $index; let i = $index) {
+              <div class="flex items-center gap-3.5 rounded-xl bg-primario-50 px-4 py-3.5">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface text-sm font-bold text-primario-700">0{{ i + 1 }}</span>
+                <div class="flex flex-col">
+                  <span class="text-base font-semibold text-[#0B1B3F]">{{ b.titulo }}</span>
+                  <span class="text-sm text-neutro-600">{{ b.texto }}</span>
+                </div>
+              </div>
+            }
           </div>
         }
       </section>
     }
 
-    <section class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+    <section class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div class="flex flex-col gap-5 rounded-3xl bg-[#0B1B3F] p-8 text-white">
         <span class="text-xs font-semibold uppercase tracking-widest text-[#F5B544]">Construido con</span>
         @let tec = tecnologias();
         @for (texto of tec.parrafos; track $index) {
           <p class="max-w-prose text-base leading-relaxed text-white/85">{{ texto }}</p>
         }
-        @for (g of tec.grupos; track $index) {
-          <div class="flex flex-col gap-2">
-            @if (g.titulo) {
-              <span class="text-xs font-semibold uppercase tracking-wider text-white/60">{{ g.titulo }}</span>
+        @if (tec.grupos.length > 0) {
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] items-start gap-6">
+            @for (g of tec.grupos; track $index) {
+              <div class="flex flex-col gap-2.5">
+                @if (g.titulo) {
+                  <span class="text-xs font-semibold uppercase tracking-wider text-white/60">{{ g.titulo }}</span>
+                }
+                <div class="flex flex-wrap gap-2.5">
+                  @for (t of g.items; track t) {
+                    <span class="rounded-lg border border-white/15 bg-white/10 px-3.5 py-1.5 text-sm font-semibold">{{ t }}</span>
+                  }
+                </div>
+              </div>
             }
-            <div class="flex flex-wrap gap-2.5">
-              @for (t of g.items; track t) {
-                <span class="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-base font-semibold">{{ t }}</span>
-              }
-            </div>
           </div>
         }
         @if (tec.parrafos.length === 0 && tec.grupos.length === 0) {
@@ -108,9 +128,9 @@
       </div>
       <div class="flex flex-col gap-4 rounded-3xl border border-neutro-200 bg-surface p-8">
         <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">El equipo detrás</span>
-        <div class="flex flex-wrap gap-5">
+        <div class="flex flex-col gap-3.5">
           @for (m of equipo(); track m.rol) {
-            <div class="flex min-w-[200px] flex-1 items-center gap-3.5">
+            <div class="flex items-center gap-3.5 rounded-xl border border-neutro-200 px-4 py-3.5">
               <span class="grid h-14 w-14 place-items-center rounded-full bg-primario-50 text-lg font-bold text-primario-700">{{ m.iniciales }}</span>
               <div class="flex flex-col">
                 <span class="text-base font-semibold text-[#0B1B3F]">{{ m.nombre }}</span>

@@ -173,6 +173,20 @@ export class DetalleProducto {
     ];
   });
 
+  /** Párrafos del propósito; `**texto**` se muestra en negrita. El primero es el destacado. */
+  protected readonly parrafosProposito = computed(() =>
+    (this.producto()?.proposito ?? '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) =>
+        l
+          .split('**')
+          .map((t, i) => ({ t, negrita: i % 2 === 1 }))
+          .filter((s) => s.t),
+      ),
+  );
+
   /**
    * El campo «stack» es texto libre. Cada línea larga se lee como párrafo (arquitectura,
    * descripción); las cortas se separan por comas o punto y coma en etiquetas, y una línea corta
