@@ -189,8 +189,9 @@ export class DetalleProducto {
 
   /**
    * El campo «stack» es texto libre. Cada línea larga se lee como párrafo (arquitectura,
-   * descripción); las cortas se separan por comas o punto y coma en etiquetas, y una línea corta
-   * sin comas que precede a otra (por ejemplo «Lenguajes») se usa como su título.
+   * descripción). Entre las cortas, un título («Lenguajes», «Stack», «Integraciones…» o cualquier
+   * línea terminada en «:») abre un grupo y las demás líneas, separadas o no por comas, son sus
+   * etiquetas. También vale «Título: a, b».
    */
   protected readonly tecnologias = computed(() => {
     const lineas = (this.producto()?.stack ?? '')
@@ -199,28 +200,34 @@ export class DetalleProducto {
       .filter(Boolean);
     const parrafos: string[] = [];
     const grupos: { titulo: string; items: string[] }[] = [];
-    let titulo = '';
-    lineas.forEach((linea, i) => {
+    const esTitulo =
+      /^(lenguajes?|stack|integraci[oó]n(es)?|frameworks?|bases? de datos|base de datos|infraestructura|herramientas|plataforma|backend|frontend|servicios|librer[ií]as|despliegue|nube|cloud)$/i;
+    const nuevoGrupo = (titulo: string) => {
+      const g = { titulo, items: [] as string[] };
+      grupos.push(g);
+      return g;
+    };
+    for (const linea of lineas) {
       if (linea.length > 60) {
         parrafos.push(linea);
-        return;
+        continue;
       }
-      const conEtiqueta = /^([^:]{1,30}):\s*(.+)$/.exec(linea);
-      if (conEtiqueta) titulo = conEtiqueta[1].trim();
-      const items = (conEtiqueta ? conEtiqueta[2] : linea)
+      const conEtiqueta = /^([^:]{1,30}):\s*(.*)$/.exec(linea);
+      let resto = linea;
+      if (conEtiqueta) {
+        nuevoGrupo(conEtiqueta[1].trim());
+        resto = conEtiqueta[2];
+      } else if (esTitulo.test(linea)) {
+        nuevoGrupo(linea);
+        continue;
+      }
+      const items = resto
         .split(/[,;]+/)
         .map((t) => t.trim())
         .filter(Boolean);
-      const hayMas = i < lineas.length - 1 && lineas[i + 1].length <= 60;
-      if (items.length === 1 && hayMas && !titulo) {
-        titulo = items[0].replace(/:$/, '');
-        return;
-      }
-      grupos.push({ titulo, items });
-      titulo = '';
-    });
-    if (titulo) grupos.push({ titulo: '', items: [titulo] });
-    return { parrafos, grupos };
+      (grupos[grupos.length - 1] ?? nuevoGrupo('')).items.push(...items);
+    }
+    return { parrafos, grupos: grupos.filter((g) => g.items.length > 0) };
   });
 
   protected readonly equipo = computed(() => {
