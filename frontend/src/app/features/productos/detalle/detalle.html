@@ -20,11 +20,11 @@
           </div>
         </nav>
         <div class="flex flex-wrap items-center gap-10">
-        <div class="flex min-w-0 flex-1 basis-96 flex-col gap-5">
+        <div class="flex min-w-0 flex-1 basis-96 flex-col gap-6">
           <span class="text-sm font-semibold tracking-wider text-white/75">{{ p.codigo }} · {{ p.tipo | etiquetaEnum: ETIQUETAS_TIPO_PRODUCTO }}</span>
           <h1 class="text-6xl font-bold leading-[0.95] tracking-tight sm:text-8xl">{{ p.nombre }}</h1>
           @if (p.descripcion) {
-            <p class="line-clamp-3 text-xl leading-snug text-white/90">{{ p.descripcion }}</p>
+            <p class="max-w-2xl whitespace-pre-line text-lg leading-relaxed text-white/90">{{ p.descripcion }}</p>
           }
           <div class="flex flex-wrap gap-2">
             <span class="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold"><span class="h-2 w-2 rounded-full bg-green-400"></span>{{ p.ciclo_vida | etiquetaEnum: ETIQUETAS_CICLO_VIDA_PRODUCTO }}</span>
@@ -66,7 +66,7 @@
     @if (p.proposito) {
       <section class="flex max-w-3xl flex-col gap-3 px-1 pt-4">
         <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">Nuestro propósito</span>
-        <p class="whitespace-pre-line text-3xl font-semibold leading-tight text-[#0B1B3F]">“{{ p.proposito }}”</p>
+        <p class="whitespace-pre-line text-3xl font-semibold leading-snug text-[#0B1B3F]">“{{ p.proposito }}”</p>
       </section>
     }
 
@@ -157,32 +157,40 @@
 
     @if (pestanaActiva() === 'datos') {
     <app-card titulo="Datos generales">
-      <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        <div><dt class="text-neutro-400">Área</dt><dd class="text-neutro-800">{{ p.area_nombre ?? '—' }}</dd></div>
-        <div><dt class="text-neutro-400">Propietario</dt><dd class="text-neutro-800">{{ p.propietario_nombre ?? '—' }}</dd></div>
-        <div><dt class="text-neutro-400">Líder técnico</dt><dd class="text-neutro-800">{{ p.lider_tecnico_nombre ?? '—' }}</dd></div>
-        <div><dt class="text-neutro-400">Versión actual</dt><dd class="text-neutro-800">{{ p.version_actual || '—' }}</dd></div>
-        <div><dt class="text-neutro-400">En producción desde</dt><dd class="text-neutro-800">{{ p.fecha_produccion | fechaCorta }}</dd></div>
+      <dl class="grid grid-cols-1 gap-x-8 gap-y-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <div class="flex flex-col gap-1"><dt class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Área</dt><dd class="text-base text-neutro-800">{{ p.area_nombre ?? '—' }}</dd></div>
+        <div class="flex flex-col gap-1"><dt class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Propietario</dt><dd class="text-base text-neutro-800">{{ p.propietario_nombre ?? '—' }}</dd></div>
+        <div class="flex flex-col gap-1"><dt class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Líder técnico</dt><dd class="text-base text-neutro-800">{{ p.lider_tecnico_nombre ?? '—' }}</dd></div>
+        <div class="flex flex-col gap-1"><dt class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Versión actual</dt><dd class="text-base text-neutro-800">{{ p.version_actual || '—' }}</dd></div>
+        <div class="flex flex-col gap-1"><dt class="text-xs font-semibold uppercase tracking-wide text-neutro-400">En producción desde</dt><dd class="text-base text-neutro-800">{{ p.fecha_produccion | fechaCorta }}</dd></div>
       </dl>
+
       @if (p.descripcion) {
-        <p class="mt-4 whitespace-pre-line text-sm text-neutro-700">{{ p.descripcion }}</p>
+        <div class="mt-6 flex flex-col gap-2 border-t border-neutro-100 pt-6">
+          <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Descripción</p>
+          <p class="max-w-3xl whitespace-pre-line text-base leading-relaxed text-neutro-700">{{ p.descripcion }}</p>
+        </div>
       }
       @if (p.proposito) {
-        <div class="mt-4">
+        <div class="mt-6 flex flex-col gap-2 border-t border-neutro-100 pt-6">
           <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Propósito</p>
-          <p class="whitespace-pre-line text-sm text-neutro-700">{{ p.proposito }}</p>
+          <p class="max-w-3xl whitespace-pre-line text-base leading-relaxed text-neutro-700">{{ p.proposito }}</p>
         </div>
       }
-      @if (p.stack) {
-        <div class="mt-4">
-          <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Tecnologías</p>
-          <p class="whitespace-pre-line text-sm text-neutro-700">{{ p.stack }}</p>
-        </div>
-      }
-      @if (p.sla) {
-        <div class="mt-4">
-          <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Nivel de servicio</p>
-          <p class="whitespace-pre-line text-sm text-neutro-700">{{ p.sla }}</p>
+      @if (p.stack || p.sla) {
+        <div class="mt-6 grid grid-cols-1 gap-8 border-t border-neutro-100 pt-6 md:grid-cols-2">
+          @if (p.stack) {
+            <div class="flex flex-col gap-2">
+              <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Tecnologías</p>
+              <p class="whitespace-pre-line text-base leading-relaxed text-neutro-700">{{ p.stack }}</p>
+            </div>
+          }
+          @if (p.sla) {
+            <div class="flex flex-col gap-2">
+              <p class="text-xs font-semibold uppercase tracking-wide text-neutro-400">Nivel de servicio</p>
+              <p class="whitespace-pre-line text-base leading-relaxed text-neutro-700">{{ p.sla }}</p>
+            </div>
+          }
         </div>
       }
     </app-card>
