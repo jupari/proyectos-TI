@@ -82,6 +82,15 @@ class ProductoViewSet(ViewSetBase):
     def perform_create(self, serializer):
         serializer.instance = crear_producto(**serializer.validated_data)
 
+    def perform_destroy(self, instance):
+        enlazados = instance.proyectos.filter(activo=True).count()
+        if enlazados:
+            raise ErrorConflicto(
+                f"No se puede eliminar «{instance.nombre}»: tiene {enlazados} proyecto(s) "
+                "asociado(s). Asocie esos proyectos a otro producto primero."
+            )
+        super().perform_destroy(instance)
+
     def perform_update(self, serializer):
         ciclo_anterior = serializer.instance.ciclo_vida
         super().perform_update(serializer)

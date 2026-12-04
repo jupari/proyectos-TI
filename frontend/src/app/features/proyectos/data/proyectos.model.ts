@@ -65,6 +65,8 @@ export interface ProyectoEscritura {
   presupuesto_dinero: number | string;
   avance_reportado: number | string;
   observaciones: string;
+  /** Solo lo envía quien puede editar productos; si falta, el servidor no lo toca. */
+  producto?: string | null;
   clave_jira?: string;
   avance_desde_tareas?: boolean;
   en_produccion?: boolean;

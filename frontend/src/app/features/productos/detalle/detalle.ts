@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import {
@@ -89,6 +89,7 @@ export class DetalleProducto {
   private readonly toast = inject(ToastService);
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly ETIQUETAS_CICLO_VIDA_PRODUCTO = ETIQUETAS_CICLO_VIDA_PRODUCTO;
   protected readonly ETIQUETAS_CRITICIDAD_PRODUCTO = ETIQUETAS_CRITICIDAD_PRODUCTO;
@@ -331,6 +332,30 @@ export class DetalleProducto {
       mensaje = (detalles && Object.values(detalles)[0]?.[0]) ?? cuerpo?.error?.mensaje ?? mensaje;
     }
     this.errorDialogo.set(mensaje);
+  }
+
+  protected async eliminarProducto(): Promise<void> {
+    const producto = this.producto();
+    if (!producto) return;
+    const confirmado = await this.confirmacion.confirmar({
+      titulo: 'Eliminar producto',
+      mensaje: `¿Eliminar «${producto.nombre}»? Dejará de aparecer en el catálogo.`,
+      variante: 'peligro',
+    });
+    if (!confirmado) return;
+    this.productosService.eliminar(producto.id).subscribe({
+      next: () => {
+        this.toast.mostrar({ tipo: 'exito', mensaje: 'Producto eliminado.' });
+        void this.router.navigate(['/productos']);
+      },
+      error: (error: unknown) => {
+        const cuerpo = error instanceof HttpErrorResponse ? (error.error as Partial<ErrorApi> | null) : null;
+        this.toast.mostrar({
+          tipo: 'error',
+          mensaje: cuerpo?.error?.mensaje ?? 'No se pudo eliminar el producto.',
+        });
+      },
+    });
   }
 
   protected async quitarCliente(idAsociacion: string, nombre: string): Promise<void> {

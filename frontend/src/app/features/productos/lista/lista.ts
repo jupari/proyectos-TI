@@ -154,8 +154,12 @@ export class ListaProductos {
     let suma = 0;
     for (const c of producto.codigo) suma += c.charCodeAt(0);
     const color = PORTADAS[suma % PORTADAS.length];
-    return `${color} radial-gradient(circle at 85% 20%, rgba(255,255,255,.16) 0 60px, transparent 61px), radial-gradient(circle at 100% 100%, rgba(255,255,255,.08) 0 110px, transparent 111px)`;
+    return color;
   }
+
+  /** Círculos suaves sobre el color de fondo (van en `background-image`, el color aparte). */
+  protected readonly brillo =
+    'radial-gradient(circle at 85% 20%, rgba(255,255,255,.16) 0 60px, transparent 61px), radial-gradient(circle at 100% 100%, rgba(255,255,255,.08) 0 110px, transparent 111px)';
 
   protected monograma(nombre: string): string {
     return nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();

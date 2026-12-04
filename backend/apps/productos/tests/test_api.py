@@ -286,3 +286,22 @@ def test_la_captura_no_lleva_credenciales_y_los_beneficios_son_maximo_tres(roles
 
     assert con_clave.status_code == 400 and "captura_url" in con_clave.data["error"]["detalles"]
     assert muchos.status_code == 400 and "beneficios" in muchos.data["error"]["detalles"]
+
+
+def test_no_se_elimina_un_producto_con_proyectos_y_si_cuando_ya_no_los_tiene(roles, cliente):
+    sidet, enigma = ProductoFactory(nombre="SIDET"), ProductoFactory(nombre="EnigmaImpuestos")
+    proyecto = ProyectoFactory(producto=sidet)
+    _como(cliente, "PMO")
+
+    bloqueado = cliente.delete(f"/api/v1/productos/{sidet.id}/")
+    movido = cliente.patch(
+        f"/api/v1/proyectos/{proyecto.id}/", {"producto": str(enigma.id)}, format="json"
+    )
+    borrado = cliente.delete(f"/api/v1/productos/{sidet.id}/")
+
+    assert bloqueado.status_code == 409
+    assert movido.status_code == 200
+    assert borrado.status_code == 204
+    proyecto.refresh_from_db()
+    assert proyecto.producto_id == enigma.id
+    assert not Producto.objects.get(id=sidet.id).activo

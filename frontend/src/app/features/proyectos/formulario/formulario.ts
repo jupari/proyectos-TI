@@ -22,6 +22,7 @@ import { Numero } from '../../../shared/ui/numero/numero';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { Switch } from '../../../shared/ui/switch/switch';
 import { Textarea } from '../../../shared/ui/textarea/textarea';
+import { ProductosService } from '../../productos/data/productos.service';
 import { AreasService, PortafoliosService } from '../../admin/data/catalogos.service';
 import { IntegracionesJiraService } from '../../admin/data/integraciones-jira.service';
 import { UsuariosService } from '../../admin/data/usuarios.service';
@@ -38,6 +39,7 @@ export class FormularioProyecto {
   private readonly proyectosService = inject(ProyectosService);
   private readonly areasService = inject(AreasService);
   private readonly portafoliosService = inject(PortafoliosService);
+  private readonly productosService = inject(ProductosService);
   private readonly usuariosService = inject(UsuariosService);
   private readonly integracionesJiraService = inject(IntegracionesJiraService);
   private readonly auth = inject(AuthService);
@@ -60,6 +62,9 @@ export class FormularioProyecto {
   protected readonly objetivo = signal('');
   protected readonly areaSolicitante = signal<string | null>(null);
   protected readonly portafolio = signal<string | null>(null);
+  protected readonly producto = signal<string | null>(null);
+  protected readonly opcionesProductos = signal<OpcionSelect[]>([]);
+  protected readonly puedeElegirProducto = computed(() => this.auth.tienePermiso('productos.editar'));
   protected readonly gerente = signal<string | null>(null);
   protected readonly liderTecnico = signal<string | null>(null);
   protected readonly prioridad = signal('MEDIA');
@@ -122,6 +127,15 @@ export class FormularioProyecto {
   }
 
   private cargarCatalogos(): void {
+    if (this.puedeElegirProducto()) {
+      this.productosService
+        .listar({ page_size: 200, ordering: 'nombre' })
+        .subscribe((r) =>
+          this.opcionesProductos.set(
+            r.results.map((p) => ({ valor: p.id, etiqueta: `${p.codigo} — ${p.nombre}` })),
+          ),
+        );
+    }
     this.areasService
       .listar({ page_size: 200 })
       .subscribe((r) => this.opcionesAreas.set(r.results.map((a) => ({ valor: a.id, etiqueta: a.nombre }))));
@@ -161,6 +175,7 @@ export class FormularioProyecto {
         this.objetivo.set(proyecto.objetivo);
         this.areaSolicitante.set(proyecto.area_solicitante);
         this.portafolio.set(proyecto.portafolio);
+        this.producto.set(proyecto.producto);
         this.gerente.set(proyecto.gerente);
         this.liderTecnico.set(proyecto.lider_tecnico);
         this.prioridad.set(proyecto.prioridad);
@@ -219,6 +234,7 @@ export class FormularioProyecto {
       descripcion: this.descripcion(),
       objetivo: this.objetivo(),
       portafolio: this.portafolio(),
+      ...(this.puedeElegirProducto() ? { producto: this.producto() } : {}),
       area_solicitante: this.areaSolicitante()!,
       gerente: this.gerente()!,
       lider_tecnico: this.liderTecnico(),

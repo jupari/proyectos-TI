@@ -52,6 +52,17 @@
             name="portafolio"
           />
         </div>
+        @if (puedeElegirProducto()) {
+          <app-select
+            etiqueta="Producto que deja este proyecto"
+            ayuda="Enlaza el proyecto con un producto que ya existe (su hoja de vida)."
+            [opciones]="opcionesProductos()"
+            [limpiable]="true"
+            [ngModel]="producto()"
+            (ngModelChange)="actualizar(producto, $event)"
+            name="producto"
+          />
+        }
         <app-select
           etiqueta="Prioridad"
           [opciones]="opcionesPrioridad"

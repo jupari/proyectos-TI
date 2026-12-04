@@ -99,7 +99,7 @@
       @for (p of productos(); track p.id) {
         <a [routerLink]="['/productos', p.id]" [attr.aria-label]="'Ver ' + p.nombre"
           class="flex flex-col overflow-hidden rounded-2xl border border-neutro-200 bg-surface text-left transition hover:-translate-y-1 hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-          <div class="flex h-36 flex-col justify-between p-5 text-white" [style.background]="portada(p)">
+          <div class="flex h-36 flex-col justify-between p-5 text-white" [style.background-color]="portada(p)" [style.background-image]="brillo">
             <span class="text-xs font-semibold tracking-wider text-white/85">{{ p.codigo }}</span>
             <span class="text-5xl font-bold leading-none tracking-tight">{{ monograma(p.nombre) }}</span>
           </div>
@@ -128,7 +128,7 @@
             <a [routerLink]="['/productos', p.id]" [attr.aria-label]="'Ver ' + p.nombre"
               class="flex w-[400px] shrink-0 flex-col overflow-hidden rounded-3xl border border-neutro-200 bg-surface transition hover:shadow-xl"
               [class.opacity-60]="i !== indice()">
-              <div class="flex h-72 flex-col justify-between p-6 text-white" [style.background]="portada(p)">
+              <div class="flex h-72 flex-col justify-between p-6 text-white" [style.background-color]="portada(p)" [style.background-image]="brillo">
                 <span class="text-xs font-semibold tracking-wider text-white/85">{{ p.codigo }}</span>
                 <div class="flex flex-col gap-2">
                   <span class="text-4xl font-bold leading-none">{{ p.nombre }}</span>

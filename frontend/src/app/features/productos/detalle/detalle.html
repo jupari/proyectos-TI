@@ -15,6 +15,7 @@
             <button type="button" class="h-10 rounded-full border border-white/30 px-4 text-sm font-semibold text-white hover:bg-white/10 disabled:opacity-50" [disabled]="exportando() === 'yaml'" (click)="exportar('yaml')">catalog-info.yaml</button>
             @if (puedeEditar()) {
               <a [routerLink]="['/productos', p.id, 'editar']" class="flex h-10 items-center rounded-full border border-white/30 px-4 text-sm font-semibold text-white hover:bg-white/10">Editar</a>
+              <button type="button" class="h-10 rounded-full border border-red-300/60 px-4 text-sm font-semibold text-red-200 hover:bg-red-500/20" (click)="eliminarProducto()">Eliminar</button>
             }
           </div>
         </nav>
