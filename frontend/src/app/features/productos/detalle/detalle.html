@@ -64,9 +64,9 @@
     </section>
 
     @if (p.proposito) {
-      <section class="flex max-w-3xl flex-col gap-3 px-1 pt-4">
+      <section class="flex flex-col gap-4 rounded-3xl border border-neutro-200 bg-surface p-8 sm:p-10">
         <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">Nuestro propósito</span>
-        <p class="whitespace-pre-line text-3xl font-semibold leading-snug text-[#0B1B3F]">“{{ p.proposito }}”</p>
+        <p class="max-w-4xl whitespace-pre-line text-xl font-medium leading-loose text-[#0B1B3F] sm:text-2xl sm:leading-[1.7]">“{{ p.proposito }}”</p>
       </section>
     }
 
@@ -82,17 +82,29 @@
       </section>
     }
 
-    <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <div class="flex flex-col gap-4 rounded-3xl bg-[#0B1B3F] p-8 text-white">
+    <section class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <div class="flex flex-col gap-5 rounded-3xl bg-[#0B1B3F] p-8 text-white">
         <span class="text-xs font-semibold uppercase tracking-widest text-[#F5B544]">Construido con</span>
-        <div class="flex flex-wrap gap-2.5">
-          @for (t of tecnologias(); track t) {
-            <span class="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-lg font-semibold">{{ t }}</span>
-          } @empty {
-            <span class="text-sm text-white/70">Sin tecnologías registradas.</span>
-          }
-        </div>
-        <span class="text-sm text-white/80">Área responsable: {{ p.area_nombre ?? '—' }}</span>
+        @let tec = tecnologias();
+        @for (texto of tec.parrafos; track $index) {
+          <p class="max-w-prose text-base leading-relaxed text-white/85">{{ texto }}</p>
+        }
+        @for (g of tec.grupos; track $index) {
+          <div class="flex flex-col gap-2">
+            @if (g.titulo) {
+              <span class="text-xs font-semibold uppercase tracking-wider text-white/60">{{ g.titulo }}</span>
+            }
+            <div class="flex flex-wrap gap-2.5">
+              @for (t of g.items; track t) {
+                <span class="rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-base font-semibold">{{ t }}</span>
+              }
+            </div>
+          </div>
+        }
+        @if (tec.parrafos.length === 0 && tec.grupos.length === 0) {
+          <span class="text-sm text-white/70">Sin tecnologías registradas.</span>
+        }
+        <span class="mt-auto border-t border-white/10 pt-4 text-sm text-white/80">Área responsable: {{ p.area_nombre ?? '—' }}</span>
       </div>
       <div class="flex flex-col gap-4 rounded-3xl border border-neutro-200 bg-surface p-8">
         <span class="text-xs font-semibold uppercase tracking-widest text-primario-700">El equipo detrás</span>

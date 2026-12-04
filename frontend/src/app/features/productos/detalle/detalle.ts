@@ -173,13 +173,41 @@ export class DetalleProducto {
     ];
   });
 
-  /** El campo «stack» es texto libre: se separa por comas, punto y coma o saltos de línea. */
-  protected readonly tecnologias = computed(() =>
-    (this.producto()?.stack ?? '')
-      .split(/[,;\n]+/)
-      .map((t) => t.trim())
-      .filter(Boolean),
-  );
+  /**
+   * El campo «stack» es texto libre. Cada línea larga se lee como párrafo (arquitectura,
+   * descripción); las cortas se separan por comas o punto y coma en etiquetas, y una línea corta
+   * sin comas que precede a otra (por ejemplo «Lenguajes») se usa como su título.
+   */
+  protected readonly tecnologias = computed(() => {
+    const lineas = (this.producto()?.stack ?? '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const parrafos: string[] = [];
+    const grupos: { titulo: string; items: string[] }[] = [];
+    let titulo = '';
+    lineas.forEach((linea, i) => {
+      if (linea.length > 60) {
+        parrafos.push(linea);
+        return;
+      }
+      const conEtiqueta = /^([^:]{1,30}):\s*(.+)$/.exec(linea);
+      if (conEtiqueta) titulo = conEtiqueta[1].trim();
+      const items = (conEtiqueta ? conEtiqueta[2] : linea)
+        .split(/[,;]+/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const hayMas = i < lineas.length - 1 && lineas[i + 1].length <= 60;
+      if (items.length === 1 && hayMas && !titulo) {
+        titulo = items[0].replace(/:$/, '');
+        return;
+      }
+      grupos.push({ titulo, items });
+      titulo = '';
+    });
+    if (titulo) grupos.push({ titulo: '', items: [titulo] });
+    return { parrafos, grupos };
+  });
 
   protected readonly equipo = computed(() => {
     const p = this.producto();
