@@ -63,6 +63,7 @@ import {
 import { HitosService, ProyectosService, RubrosPresupuestoService } from '../data/proyectos.service';
 import { columnaDeFecha, construirPeriodosMes, construirPeriodosSemana, PeriodoCronograma, rangoFechasDe } from './cronograma.utils';
 import { HistorialSeguimientos } from './historial-seguimientos/historial-seguimientos';
+import { GanttSeguimiento } from './gantt/gantt';
 import { KanbanProyecto } from './kanban/kanban';
 import { LineaTiempo } from './linea-tiempo/linea-tiempo';
 import { SprintsProyecto } from './sprints/sprints';
@@ -117,7 +118,7 @@ const PESTANAS: PestanaTab[] = [
     Numero,
     Input,
     NodoArbolTareaFila,
-    KanbanProyecto, LineaTiempo,
+    GanttSeguimiento, KanbanProyecto, LineaTiempo,
     SprintsProyecto,
     HistorialSeguimientos,
     PanelExpediente,
@@ -963,6 +964,9 @@ export class DetalleProyecto {
     }
     return 'No se pudo crear la dependencia.';
   }
+
+  /** Vista de la pestaña «Kanban»: tablero por fases o Gantt semanal de seguimiento. */
+  protected readonly vistaSeguimiento = signal<'kanban' | 'gantt'>('kanban');
 
   // --- pestaña Cronograma (fase 07) ----------------------------------------
 

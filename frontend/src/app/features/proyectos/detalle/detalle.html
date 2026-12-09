@@ -256,11 +256,25 @@
     }
 
     @if (pestanaActiva() === 'linea-tiempo') {
-      <app-kanban-proyecto
-        [proyectoId]="proyecto()!.id"
-        [fases]="proyecto()!.fases"
-        [hitos]="proyecto()!.hitos"
-      />
+      <div class="flex gap-1" role="group" aria-label="Vista de seguimiento">
+        <app-boton tamano="sm" [variante]="vistaSeguimiento() === 'kanban' ? 'primario' : 'secundario'"
+          (clic)="vistaSeguimiento.set('kanban')">Kanban</app-boton>
+        <app-boton tamano="sm" [variante]="vistaSeguimiento() === 'gantt' ? 'primario' : 'secundario'"
+          (clic)="vistaSeguimiento.set('gantt')">Gantt</app-boton>
+      </div>
+      @if (vistaSeguimiento() === 'kanban') {
+        <app-kanban-proyecto
+          [proyectoId]="proyecto()!.id"
+          [fases]="proyecto()!.fases"
+          [hitos]="proyecto()!.hitos"
+        />
+      } @else {
+        <app-gantt-seguimiento
+          [proyectoId]="proyecto()!.id"
+          [fases]="proyecto()!.fases"
+          [hitos]="proyecto()!.hitos"
+        />
+      }
       <app-linea-tiempo
         [ocultarFases]="true"
         [proyectoId]="proyecto()!.id"

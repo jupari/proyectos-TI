@@ -1,0 +1,79 @@
+<section class="flex flex-col gap-3" aria-label="Diagrama de Gantt de seguimiento">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-lg font-bold text-neutro-900">Diagrama de Gantt · por semana</h2>
+    <div class="flex flex-wrap items-center gap-3 text-xs text-neutro-600">
+      @for (l of leyenda; track l.clave) {
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-3 w-3 rounded-sm" [style.background-color]="colores[l.clave]"></span>{{ l.texto }}
+        </span>
+      }
+      <span class="inline-flex items-center gap-1.5">
+        <span class="h-3 w-3 rounded-sm bg-[#F97316]"></span>Semana actual
+      </span>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <p class="py-8 text-center text-sm text-neutro-400">Cargando tareas…</p>
+  } @else if (error()) {
+    <p class="py-8 text-center text-sm text-peligro">No se pudieron cargar las tareas del proyecto.</p>
+  } @else if (filas().length === 0) {
+    <p class="py-8 text-center text-sm text-neutro-400">
+      Aún no hay fases ni tareas con fechas para dibujar el Gantt.
+    </p>
+  } @else {
+    <div class="overflow-x-auto rounded-panel border border-neutro-200 bg-surface">
+      <div class="min-w-max text-xs text-neutro-800">
+        <!-- Encabezado: meses -->
+        <div class="grid bg-[#0F1B3D] text-white" [style.grid-template-columns]="plantilla()">
+          <div class="sticky left-0 z-20 col-span-1 row-span-2 flex items-center justify-center bg-[#0F1B3D] font-bold">ID</div>
+          <div class="sticky left-[44px] z-20 row-span-2 flex items-center justify-center bg-[#0F1B3D] font-bold">Actividad / Requisito</div>
+          <div class="row-span-2 flex items-center justify-center font-bold">Inicio</div>
+          <div class="row-span-2 flex items-center justify-center font-bold">Fin</div>
+          <div class="row-span-2 flex items-center justify-center text-center font-bold">Días háb.</div>
+          <div class="row-span-2 flex items-center justify-center font-bold">Estado</div>
+          <div class="row-span-2 flex items-center justify-center font-bold">Tipo</div>
+          @for (mes of meses(); track $index) {
+            <div class="border-l border-white/20 px-1 py-0.5 text-[10px] font-bold uppercase"
+              [style.grid-column]="'span ' + mes.semanas">{{ mes.etiqueta }}</div>
+          }
+          <!-- Encabezado: semanas -->
+          @for (semana of semanas(); track $index; let i = $index) {
+            <div class="flex h-14 items-center justify-center border-l border-white/20 text-[10px] font-semibold"
+              [class.bg-[#F97316]]="semanaHoy() === i + 1"
+              [style.writing-mode]="'vertical-rl'" [style.transform]="'rotate(180deg)'">{{ semana.etiqueta }}</div>
+          }
+        </div>
+
+        <!-- Filas -->
+        @for (fila of filas(); track $index) {
+          @if (fila.clase === 'fase') {
+            <div class="sticky left-0 border-y border-neutro-200 bg-[#E3EAF4] px-3 py-1.5 text-sm font-bold text-[#0F1B3D]">
+              {{ fila.titulo }}
+            </div>
+          } @else {
+            <div class="grid border-b border-neutro-100" [style.grid-template-columns]="plantilla()">
+              <div class="sticky left-0 z-10 flex items-center justify-center bg-surface py-1.5 text-neutro-500">{{ fila.numero }}</div>
+              <div class="sticky left-[44px] z-10 flex items-center bg-surface px-2 py-1.5"
+                [class.pl-6]="fila.subtarea">{{ fila.subtarea ? '↳ ' : '' }}{{ fila.nombre }}</div>
+              <div class="flex items-center justify-center">{{ fila.inicio | fechaCorta }}</div>
+              <div class="flex items-center justify-center">{{ fila.fin | fechaCorta }}</div>
+              <div class="flex items-center justify-center">{{ fila.diasHabiles }}</div>
+              <div class="flex items-center justify-center">{{ fila.estado }}</div>
+              <div class="flex items-center justify-center">{{ fila.tipo }}</div>
+              <div class="relative" [style.grid-column]="'8 / span ' + semanas().length" [style.background-image]="fondoSemanas">
+                @if (semanaHoy() > 0) {
+                  <span class="absolute inset-y-0 bg-[#F97316]/15" [style.left.px]="(semanaHoy() - 1) * ancho" [style.width.px]="ancho"></span>
+                }
+                <span class="absolute inset-y-1 flex items-center justify-center rounded-sm text-[10px] text-white"
+                  [style.left.px]="izquierda(fila.inicio)" [style.width.px]="largo(fila.inicio, fila.fin)"
+                  [style.background-color]="colores[fila.color] ?? '#2563EB'"
+                  [title]="fila.nombre + ' · ' + fila.inicio + ' → ' + fila.fin">{{ fila.esHito ? '★' : '' }}</span>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  }
+</section>
