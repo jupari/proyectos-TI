@@ -45,9 +45,11 @@
   <!-- Línea de tiempo -->
   <section class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta sm:p-6" aria-label="Línea de tiempo del proyecto">
     <div class="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-primario-100 pb-3">
-      <h2 class="text-lg font-bold text-neutro-900">Línea de tiempo</h2>
+      <h2 class="text-lg font-bold text-neutro-900">{{ ocultarFases() ? 'Hitos y entregables' : 'Línea de tiempo' }}</h2>
       <div class="flex flex-wrap items-center gap-3 text-xs text-neutro-500">
-        <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-primario-500"></span>Fase</span>
+        @if (!ocultarFases()) {
+          <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-primario-500"></span>Fase</span>
+        }
         <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rotate-45 border-2 border-primario-400 bg-surface"></span>Hito</span>
         @if (puedeEditar()) {
           <app-boton tamano="sm" (clic)="nuevoHito.emit()">+ Nuevo hito</app-boton>

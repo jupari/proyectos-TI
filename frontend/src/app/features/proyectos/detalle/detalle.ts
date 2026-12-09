@@ -63,6 +63,7 @@ import {
 import { HitosService, ProyectosService, RubrosPresupuestoService } from '../data/proyectos.service';
 import { columnaDeFecha, construirPeriodosMes, construirPeriodosSemana, PeriodoCronograma, rangoFechasDe } from './cronograma.utils';
 import { HistorialSeguimientos } from './historial-seguimientos/historial-seguimientos';
+import { KanbanProyecto } from './kanban/kanban';
 import { LineaTiempo } from './linea-tiempo/linea-tiempo';
 import { SprintsProyecto } from './sprints/sprints';
 import { NodoArbolTareaFila } from './nodo-arbol-tarea';
@@ -82,7 +83,7 @@ interface FilaFaseEditable {
 
 const PESTANAS: PestanaTab[] = [
   { id: 'resumen', etiqueta: 'Resumen' },
-  { id: 'linea-tiempo', etiqueta: 'Línea de tiempo' },
+  { id: 'linea-tiempo', etiqueta: 'Kanban' },
   { id: 'fases', etiqueta: 'Fases' },
   { id: 'hitos', etiqueta: 'Hitos' },
   { id: 'presupuesto', etiqueta: 'Presupuesto' },
@@ -116,7 +117,7 @@ const PESTANAS: PestanaTab[] = [
     Numero,
     Input,
     NodoArbolTareaFila,
-    LineaTiempo,
+    KanbanProyecto, LineaTiempo,
     SprintsProyecto,
     HistorialSeguimientos,
     PanelExpediente,

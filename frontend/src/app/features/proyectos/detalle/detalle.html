@@ -256,7 +256,13 @@
     }
 
     @if (pestanaActiva() === 'linea-tiempo') {
+      <app-kanban-proyecto
+        [proyectoId]="proyecto()!.id"
+        [fases]="proyecto()!.fases"
+        [hitos]="proyecto()!.hitos"
+      />
       <app-linea-tiempo
+        [ocultarFases]="true"
         [proyectoId]="proyecto()!.id"
         [fases]="proyecto()!.fases"
         [hitos]="proyecto()!.hitos"

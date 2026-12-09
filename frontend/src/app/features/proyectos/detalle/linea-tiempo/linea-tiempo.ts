@@ -50,6 +50,8 @@ export class LineaTiempo {
   readonly fases = input.required<FaseProyecto[]>();
   readonly hitos = input.required<Hito[]>();
   readonly puedeEditar = input(false);
+  /** Oculta las fases de la línea (las muestra el Kanban) y deja hitos y entregables. */
+  readonly ocultarFases = input(false);
 
   readonly nuevoHito = output<void>();
   readonly editarHito = output<Hito>();
@@ -61,7 +63,9 @@ export class LineaTiempo {
   protected readonly ETIQUETAS_ENTREGABLE = ETIQUETAS_ESTADO_ENTREGABLE;
 
   protected readonly hoy = hoyIso();
-  protected readonly items = computed(() => construirLineaTiempo(this.fases(), this.hitos(), this.hoy));
+  protected readonly items = computed(() =>
+    construirLineaTiempo(this.ocultarFases() ? [] : this.fases(), this.hitos(), this.hoy),
+  );
   protected readonly resumen = computed(() => resumirLineaTiempo(this.fases(), this.hitos(), this.hoy));
   protected readonly pctEntregables = computed(() => {
     const { entregablesListos, entregablesTotal } = this.resumen();

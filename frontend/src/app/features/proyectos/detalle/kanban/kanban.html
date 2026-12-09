@@ -1,0 +1,94 @@
+<section class="flex flex-col gap-4" aria-label="Kanban del proyecto">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-lg font-bold text-neutro-900">Kanban por fases</h2>
+    <p class="text-sm text-neutro-500">{{ columnas().length }} columna(s) · {{ totalTareas() }} tarea(s)</p>
+  </div>
+
+  @if (cargando()) {
+    <p class="py-8 text-center text-sm text-neutro-400">Cargando tareas…</p>
+  } @else if (error()) {
+    <p class="py-8 text-center text-sm text-peligro">No se pudieron cargar las tareas del proyecto.</p>
+  } @else if (columnas().length === 0) {
+    <p class="py-8 text-center text-sm text-neutro-400">
+      Aún no hay fases ni tareas. Defínelas en las pestañas «Fases» y «Tareas» para ver el Kanban.
+    </p>
+  } @else {
+    <div class="flex items-start gap-4 overflow-x-auto pb-3">
+      @for (col of columnas(); track col.fase?.id ?? 'sin-fase') {
+        <div class="flex w-80 shrink-0 flex-col gap-3 rounded-panel border border-neutro-200 bg-neutro-50 p-3">
+          <!-- Encabezado de la fase -->
+          <div class="flex flex-col gap-1.5 px-1">
+            @if (col.fase; as fase) {
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold uppercase tracking-wider text-primario-700">Fase {{ fase.orden }}</p>
+                  <h3 class="text-base font-bold text-neutro-900">{{ fase.nombre }}</h3>
+                </div>
+                <app-badge [valor]="fase.estado" [etiqueta]="etiquetaFase(fase.estado)" />
+              </div>
+              <p class="text-xs text-neutro-600">
+                {{ fase.fecha_inicio_plan | fechaCorta }} — {{ fase.fecha_fin_plan | fechaCorta }}
+              </p>
+            } @else {
+              <h3 class="text-base font-bold text-neutro-900">Sin fase</h3>
+              <p class="text-xs text-neutro-600">Tareas que aún no pertenecen a una fase.</p>
+            }
+            <p class="text-xs font-semibold text-neutro-500">
+              {{ col.completadas }} / {{ col.tareas.length }} tarea(s) completadas
+            </p>
+          </div>
+
+          <!-- Tarjetas de tareas -->
+          <ul class="flex flex-col gap-2.5">
+            @for (tarea of col.tareas; track tarea.id) {
+              <li>
+                <a [routerLink]="['/tareas', tarea.id]"
+                  class="flex flex-col gap-2 rounded-input border border-neutro-200 border-l-4 bg-surface p-3 shadow-tarjeta transition hover:shadow-md"
+                  [class]="claseBorde(tarea)">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="text-xs font-semibold text-neutro-500">{{ tarea.codigo }}</span>
+                    <app-badge [valor]="tarea.estado" [etiqueta]="etiquetaTarea(tarea.estado)" />
+                  </div>
+                  <p class="text-sm font-semibold text-neutro-900">{{ tarea.nombre }}</p>
+                  <p class="flex flex-wrap items-center gap-x-2 text-xs text-neutro-600">
+                    <span>{{ tarea.fecha_inicio_plan | fechaCorta }} → {{ tarea.fecha_fin_plan | fechaCorta }}</span>
+                    @if (atrasada(tarea)) {
+                      <span class="font-semibold text-peligro">
+                        Atrasada{{ tarea.dias_atraso ? ' ' + tarea.dias_atraso + ' d' : '' }}
+                      </span>
+                    }
+                  </p>
+                  <div class="flex items-center gap-2">
+                    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-neutro-100" role="progressbar"
+                      [attr.aria-valuenow]="avance(tarea)" aria-valuemin="0" aria-valuemax="100" aria-label="Avance de la tarea">
+                      <div class="h-full rounded-full" [class.bg-exito]="tarea.estado === 'COMPLETADA'"
+                        [class.bg-primario-500]="tarea.estado !== 'COMPLETADA'" [style.width.%]="avance(tarea)"></div>
+                    </div>
+                    <span class="w-9 text-right text-xs font-semibold text-neutro-600">{{ avance(tarea) }}%</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 text-xs text-neutro-500">
+                    <span class="truncate">{{ tarea.responsable_nombre ?? 'Sin responsable' }}</span>
+                    <span>{{ etiquetaPrioridad(tarea.prioridad) }}</span>
+                  </div>
+                </a>
+              </li>
+            } @empty {
+              <li class="rounded-input border border-dashed border-neutro-300 px-3 py-4 text-center text-xs text-neutro-400">
+                Sin tareas en esta fase.
+              </li>
+            }
+          </ul>
+
+          <!-- Hitos que caen en las fechas de la fase -->
+          @for (hito of col.hitos; track hito.id) {
+            <div class="flex items-center gap-2 rounded-input border border-primario-200 bg-primario-50 px-3 py-2 text-xs text-primario-900">
+              <span class="h-2.5 w-2.5 shrink-0 rotate-45 border-2 border-primario-500 bg-surface" aria-hidden="true"></span>
+              <span class="min-w-0 flex-1 truncate font-semibold">Hito: {{ hito.nombre }}</span>
+              <span>{{ hito.fecha_plan | fechaCorta }}</span>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>
