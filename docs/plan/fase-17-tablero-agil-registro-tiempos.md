@@ -10,8 +10,33 @@ Que el equipo trabaje **dentro de la aplicación** como lo haría en Jira: un ta
 hizo y **registra el tiempo invertido** sobre la tarea. Ese tiempo alimenta, sin captura doble,
 lo que ya existe: horas ejecutadas de la tarea, costo, aprobación de horas, SPI/CPI y semáforo.
 
-Para los proyectos que ya viven en Jira nada cambia: siguen importándose (fase 14) y su tablero
-se ve en modo lectura, para no tener dos fuentes de verdad.
+Los proyectos que viven en Jira siguen importándose (fase 14). Su tablero muestra las tareas
+importadas sin permitir cambiarles lo que Jira controla (estado, sprint, responsable,
+estimación), pero **sí se puede registrar tiempo y crear actividades propias** en ellos.
+
+## Usuario principal: el recurso
+
+La aplicación la usarán sobre todo **los recursos registrados** para dos cosas:
+
+1. **Crear nuevas actividades** dentro de un proyecto en el que están asignados.
+2. **Registrar las horas** que dedicaron a esas actividades (y a las que ya tenían asignadas).
+
+Por eso el flujo del recurso es el que manda en el diseño de la interfaz:
+
+- Entra a **«Mi tablero»** (sus tareas de todos sus proyectos) o al tablero de un proyecto.
+- Botón **«+ Actividad»** (en la columna «Por hacer» o arriba del tablero): formulario corto con
+  proyecto (solo los suyos), nombre, tipo (por defecto `ACTIVIDAD`), fase opcional, horas
+  estimadas, fechas (por defecto hoy → hoy) y, si el proyecto ya está en ejecución, el motivo
+  (regla actual `marcar_creacion_durante_ejecucion`). Queda como responsable el propio recurso.
+- Sobre la tarjeta, **«Registrar tiempo»**: «2h 30m», fecha, comentario y tiempo restante.
+- Ve en la tarjeta y en «Mis horas de la semana» lo registrado y en qué estado de aprobación está.
+
+Reglas de alcance para el rol `RECURSO`:
+
+- Solo crea actividades en proyectos donde tiene una **asignación activa** (hoy el permiso de
+  creación no lo valida para este rol: se corrige en esta fase).
+- Solo edita y mueve sus propias tareas; registra tiempo solo en tareas suyas.
+- No ve costos ni tarifas.
 
 ## Lo que se toma de Jira (y lo que no)
 
@@ -52,8 +77,9 @@ Nuevo modelo **`TableroProyecto`** (uno por proyecto):
 
 - `tipo`: `SCRUM` | `KANBAN`.
 - `duracion_sprint_dias` (Scrum, por defecto 14).
-- `modo`: `EDITABLE` (proyecto gestionado aquí) | `LECTURA` (proyecto importado de Jira).
-  Se calcula por defecto: si el proyecto tiene `clave_jira`, `LECTURA`.
+- `sincronizado_jira`: se calcula (el proyecto tiene `clave_jira`). En ese caso las tareas con
+  `clave_jira` no se pueden mover ni editar en lo que Jira controla; las actividades creadas en
+  la aplicación (sin `clave_jira`) sí, y en todas se puede registrar tiempo.
 
 Nuevo modelo **`ColumnaTablero`**: `tablero`, `nombre` («Por hacer», «En curso», «Code review»,
 «QA», «Hecho»…), `orden`, `estado` (`EstadoTarea` al que equivale), `limite_wip` (opcional).
@@ -96,14 +122,25 @@ Nuevo modelo **`RegistroTrabajo`** (un *log work* de Jira):
 - Así se respeta la restricción única actual, el costo se sigue congelando con la tarifa del
   recurso y la aprobación funciona igual (se aprueba el consolidado del día, mostrando sus
   *worklogs* como detalle).
-- Si el consolidado ya está **aprobado**, un *worklog* nuevo de ese día crea un consolidado
-  adicional en `BORRADOR` (requiere ampliar la restricción única con `origen`/`estado`) **o** se
-  bloquea la edición de días aprobados. → Decisión pendiente (ver abajo).
+- **Todo el tiempo del tablero pasa por aprobación**, como las horas manuales de hoy. El
+  consolidado se crea en `BORRADOR` y el recurso lo envía (o se envía al cerrar la semana en la
+  hoja de tiempos); el líder o la PMO lo aprueba en la bandeja actual, viendo los *worklogs*.
+- **Se puede registrar más tiempo en un día ya aprobado**: el nuevo *worklog* no toca el
+  consolidado aprobado, sino que crea otro consolidado del mismo día en `BORRADOR` que se aprueba
+  aparte. Para eso la restricción única de `RegistroEjecucion` pasa a ser **condicional**: solo
+  impide dos registros abiertos (no aprobados) para la misma combinación
+  `(recurso, proyecto, tarea, periodicidad, periodo_inicio)`. Los aprobados pueden ser varios.
+- Un *worklog* cuyo consolidado está aprobado ya no se edita ni se borra (se corrige con otro
+  registro); uno en `BORRADOR` o `RECHAZADO` sí.
 
 Reglas:
 
 - Solo el recurso asignado a la tarea o un gestor del proyecto registra tiempo.
-- No se registra tiempo en tareas `CANCELADA` ni en proyectos cerrados ni en modo `LECTURA`.
+- No se registra tiempo en tareas `CANCELADA` ni en proyectos cerrados.
+- En proyectos sincronizados con Jira se registra tiempo igual que en los demás. Si la misma
+  persona también lo registra en Tempo, habría horas duplicadas: el formulario lo advierte, y la
+  importación de Tempo marca como posible duplicado un registro del mismo recurso, tarea y día
+  que ya tenga horas del tablero (para que el aprobador decida).
 - Registrar tiempo en una tarea `PENDIENTE` la pasa a `EN_PROGRESO` (mismo comportamiento que Jira).
 - Aviso, no bloqueo, cuando las horas superan la estimación.
 
@@ -142,8 +179,13 @@ Nueva ruta **`/proyectos/:id/tablero`** (y acceso desde una pestaña del detalle
   subtareas, *Log work*, comentarios y actividad.
 - **Filtros rápidos**: «Solo mis tareas», responsable, épica, tipo, texto; agrupar por
   ninguno / responsable / épica (*swimlanes*).
-- **Formulario *Log work***: tiempo en formato Jira («3h 30m», «1d» = jornada configurable),
-  fecha, comentario y tiempo restante.
+- **Formulario *Log work***: tiempo en formato Jira («3h 30m», «1d» = 8 h), fecha, comentario
+  y tiempo restante.
+- **«Mi tablero»** (ruta `/mi-tablero`): las tareas del recurso en todos sus proyectos, con el
+  mismo tablero, «+ Actividad» y «Registrar tiempo». Es la entrada por defecto del rol `RECURSO`.
+- El **Kanban actual del detalle del proyecto** (por fase y por estado) y el Gantt se mantienen
+  como **vista de seguimiento para la gerencia**; el tablero nuevo es la herramienta de trabajo
+  del equipo.
 - Arrastrar y soltar con alternativa por teclado / menú «Mover a» (ya probado en el Kanban actual).
 - Se reutiliza `@angular/cdk/drag-drop` en vez del HTML5 nativo para soportar táctil y
   reordenar dentro de la columna (nueva dependencia).
@@ -167,46 +209,58 @@ todas las escrituras quedan en auditoría.
 
 ## Fases de entrega
 
+El orden prioriza el uso principal (el recurso crea actividades y registra horas), así que el
+primer entregable usable llega en la fase 4.
+
 1. **Modelo y migraciones**: `TableroProyecto`, `ColumnaTablero`, `Tarea.columna`,
    `Tarea.horas_restantes`, `Sprint.origen` e `id_jira` opcional, `RegistroTrabajo`,
-   `ComentarioTarea`, `OrigenRegistro.TABLERO`. Columnas por defecto para proyectos existentes.
-   Pruebas de modelo.
-2. **Servicios y API de tablero**: mover tarjeta (WIP, estados, orden), backlog, sprints
-   (crear / iniciar / cerrar). Pruebas de servicio y de permisos.
-3. **Worklog integrado**: servicio de consolidación en `RegistroEjecucion`, reglas, API y
-   pruebas (incluye costo, aprobación y recálculo de `horas_ejecutadas`).
-4. **Frontend del tablero**: ruta, columnas, tarjetas, filtros, *swimlanes*, arrastrar y soltar,
-   panel lateral.
-5. **Frontend Scrum**: backlog, planificación, iniciar y cerrar sprint.
-6. **Log work, comentarios y actividad** en el panel lateral y en el detalle de la tarea.
-7. **Hoja de tiempos semanal** y ajuste de «Mi registro» y de la bandeja de aprobación para
-   mostrar el detalle de *worklogs*.
-8. **Métricas**: burndown, velocidad, flujo acumulado y tiempo de ciclo.
-9. **Cronómetro** (opcional).
+   `ComentarioTarea`, `OrigenRegistro.TABLERO`, restricción única condicional en
+   `RegistroEjecucion`. Columnas por defecto para los proyectos existentes. Pruebas de modelo.
+2. **Worklog integrado y alcance del recurso**: servicio de consolidación en
+   `RegistroEjecucion` (incluye días ya aprobados), envío a aprobación, reglas, API; corrección
+   del permiso de creación de tareas del rol `RECURSO` (solo proyectos con asignación activa).
+   Pruebas de costo, aprobación, recálculo de `horas_ejecutadas` y permisos.
+3. **Servicios y API de tablero**: tarjetas por columna, mover tarjeta (WIP, estados, orden,
+   tareas de Jira bloqueadas), configuración de columnas.
+4. **Frontend «Mi tablero» y tablero del proyecto (Kanban)**: columnas, tarjetas, filtros,
+   arrastrar y soltar, «+ Actividad» y «Registrar tiempo». **← Primer entregable usable.**
+5. **Hoja de tiempos semanal** y ajuste de «Mi registro» y de la bandeja de aprobación para
+   mostrar el detalle de *worklogs* y los posibles duplicados con Tempo.
+6. **Panel lateral de la tarea**: comentarios y actividad.
+7. **Scrum**: API y frontend de backlog, sprints (crear / iniciar / cerrar) y planificación.
+8. **Configuración de columnas** en la interfaz (nombre, orden, estado, límite WIP).
+9. **Métricas**: burndown, velocidad, flujo acumulado y tiempo de ciclo.
+10. **Cronómetro** (opcional).
 
-Cada fase se sube por separado a esta rama con su CI en verde; la rama se integra a `master`
-cuando las fases 1-6 estén completas (mínimo usable).
+Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al terminar la fase 4
+(mínimo usable) y luego por fases.
 
-## Decisiones pendientes
+## Decisiones tomadas
 
-1. **Días ya aprobados**: ¿se permite registrar más tiempo en un día cuyo consolidado ya fue
-   aprobado (genera un registro adicional a aprobar) o se bloquea?
-2. **Aprobación**: ¿el tiempo del tablero pasa por aprobación como hoy, o se aprueba
-   automáticamente para ciertos roles?
-3. **Proyectos de Jira**: ¿solo lectura (propuesto) o se permite registrar tiempo aquí además de
-   Tempo? Lo segundo arriesga horas duplicadas.
-4. **Columnas**: ¿columnas configurables por proyecto (propuesto) o fijas según `EstadoTarea`?
-5. **Puntos de historia**: se mantiene la estimación en horas; confirmar que no se necesitan.
-6. **Jornada**: cuántas horas equivale «1d» en el formulario (propuesto: 8 h, configurable).
-7. **Relación con el Kanban actual** del detalle del proyecto: ¿se reemplaza por el tablero
-   nuevo o se mantiene como vista de seguimiento para la gerencia?
+1. **Días ya aprobados**: se puede registrar más tiempo; genera un consolidado adicional que se
+   aprueba aparte.
+2. **Aprobación**: todo el tiempo del tablero pasa por la aprobación actual.
+3. **Proyectos de Jira**: también se registra tiempo aquí (con aviso y detección de posibles
+   duplicados con Tempo). Lo que Jira controla de sus tareas sigue siendo de solo lectura.
+4. **Columnas**: configurables por proyecto, cada una asociada a un estado de tarea.
+5. **Estimación**: en horas, sin puntos de historia.
+6. **Jornada**: «1d» = 8 horas.
+7. **Kanban actual del detalle del proyecto**: se mantiene como vista de seguimiento para la
+   gerencia; el tablero nuevo es para el trabajo del equipo.
+8. **Usuario principal**: los recursos registrados, que crean actividades en sus proyectos y
+   registran las horas dedicadas.
 
 ## Riesgos
 
-- **Restricción única de `RegistroEjecucion`**: la consolidación diaria la respeta, pero
-  cambiarla (decisión 1) exige migración y revisar la importación de Tempo, que depende de ella.
-- **Doble fuente con Jira**: si un proyecto se gestiona aquí y luego se vincula a Jira, la
-  importación pisaría estados. La importación debe ignorar proyectos con tablero `EDITABLE`.
+- **Restricción única de `RegistroEjecucion`**: pasa a ser condicional (decisión 1). Exige
+  migración y revisar la importación de Tempo y la carga manual, que hoy dependen de ella.
+- **Horas duplicadas con Tempo** (decisión 3): la detección solo marca posibles duplicados; la
+  decisión final queda en el aprobador.
+- **Tareas de Jira editadas aquí**: si se movieran en la aplicación, la siguiente importación las
+  pisaría. Por eso se bloquea mover o editar lo que Jira controla.
+- **Volumen de actividades**: si los recursos crean muchas actividades pequeñas, el tablero y la
+  aprobación se vuelven pesados. Mitigación: filtros, «Mi tablero» por defecto y aprobación por
+  semana en bloque.
 - **Rendimiento**: tableros con cientos de tarjetas. El endpoint de tarjetas debe traer todo en
   una consulta con `select_related` y paginar el backlog.
 - **Concurrencia**: dos personas moviendo la misma tarjeta. Se valida con `actualizado_en`
