@@ -1,0 +1,151 @@
+<div class="flex flex-col gap-4">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <a routerLink="/ejecucion/registros" class="text-xs font-medium text-primario-700 hover:underline">
+        ← Mi registro de horas
+      </a>
+      <h1 class="text-2xl font-bold text-neutro-900">Mis horas de la semana</h1>
+      <p class="text-sm text-neutro-600">
+        Tiempo dedicado a cada tarea, día por día. Escriba <span class="font-mono">2h 30m</span>,
+        <span class="font-mono">90m</span> o <span class="font-mono">1d</span> (1d = 8 h).
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <app-boton variante="secundario" tamano="sm" (clic)="irA(-1)">← Anterior</app-boton>
+      <span class="min-w-44 text-center text-sm font-medium text-neutro-800">
+        {{ lunes() | fechaCorta }} — {{ domingo() | fechaCorta }}
+      </span>
+      <app-boton variante="secundario" tamano="sm" (clic)="irA(1)">Siguiente →</app-boton>
+      @if (!esSemanaActual()) {
+        <app-boton variante="secundario" tamano="sm" (clic)="irA(0)">Hoy</app-boton>
+      }
+    </div>
+  </header>
+
+  @if (cargando()) {
+    <p class="py-10 text-center text-sm text-neutro-500" role="status">Cargando…</p>
+  } @else if (sinRecurso()) {
+    <p class="rounded-panel border border-alerta/40 bg-alerta/5 p-4 text-sm text-neutro-700">
+      Su usuario no tiene un recurso asociado, así que no tiene tiempo propio que registrar.
+    </p>
+  } @else if (error()) {
+    <div class="rounded-panel border border-peligro/30 bg-peligro/5 p-4 text-sm text-peligro" role="alert">
+      No se pudo cargar la hoja de tiempos.
+      <button type="button" class="ml-2 font-semibold underline" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="w-96 max-w-full">
+        <app-select
+          etiqueta="Agregar una tarea a la hoja"
+          placeholder="Elija una de sus tareas abiertas"
+          [opciones]="opcionesAgregar()"
+          [limpiable]="true"
+          [ngModel]="tareaAgregar()"
+          (ngModelChange)="tareaAgregar.set($event)"
+          name="tareaAgregar"
+        />
+      </div>
+      <app-boton variante="secundario" [disabled]="!tareaAgregar()" (clic)="agregarFila()">Agregar fila</app-boton>
+    </div>
+
+    <div class="overflow-x-auto rounded-panel border border-neutro-200 bg-surface shadow-tarjeta">
+      <table class="w-full min-w-[56rem] text-sm">
+        <thead class="bg-neutro-50 text-left text-xs uppercase text-neutro-500">
+          <tr>
+            <th class="sticky left-0 min-w-64 bg-neutro-50 px-3 py-2">Tarea</th>
+            @for (dia of dias(); track dia) {
+              <th class="px-2 py-2 text-center" [class.text-primario-700]="dia === hoy">{{ etiquetaDia(dia) }}</th>
+            }
+            <th class="px-3 py-2 text-center">Total</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-neutro-100">
+          @for (fila of filas(); track fila.tarea) {
+            <tr>
+              <td class="sticky left-0 bg-surface px-3 py-2">
+                <p class="font-medium text-neutro-800">{{ fila.codigo }} · {{ fila.nombre }}</p>
+                <p class="text-xs text-neutro-500">{{ fila.proyecto }}</p>
+              </td>
+              @for (dia of dias(); track dia) {
+                @let c = celda(fila, dia);
+                <td class="px-2 py-2 text-center">
+                  @if (c.editable) {
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      class="w-16 rounded-panel border px-1.5 py-1 text-center text-sm focus:border-primario-500 focus:outline-none"
+                      [class.border-neutro-300]="!invalidas().has(clave(fila, dia))"
+                      [class.border-peligro]="invalidas().has(clave(fila, dia))"
+                      [attr.aria-label]="'Horas de ' + fila.codigo + ' el ' + etiquetaDia(dia)"
+                      [value]="valor(fila, dia)"
+                      (input)="cambiar(fila, dia, $any($event.target).value)"
+                    />
+                    @if (c.estado === 'RECHAZADO') {
+                      <p class="mt-0.5 text-[10px] text-peligro" [attr.title]="motivo(c)">Rechazado</p>
+                    }
+                  } @else {
+                    <span
+                      class="inline-flex items-center gap-1.5 text-xs text-neutro-600"
+                      [attr.title]="etiquetaEstado(c.estado) + (c.trabajos.length > 1 ? ' · ' + c.trabajos.length + ' registros' : '')"
+                    >
+                      🔒 {{ formato(c.total) }}
+                      <span class="size-2 rounded-full" [class]="puntoEstado(c.estado)"></span>
+                    </span>
+                  }
+                </td>
+              }
+              <td class="px-3 py-2 text-center font-medium">{{ formato(totalFila(fila)) }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="px-3 py-8 text-center text-sm text-neutro-500">
+                No hay tiempo registrado esta semana. Agregue una tarea para empezar.
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr class="border-t border-neutro-200 font-medium">
+            <td class="sticky left-0 bg-surface px-3 py-2">Total por día</td>
+            @for (dia of dias(); track dia) {
+              <td
+                class="px-2 py-2 text-center"
+                [class.text-alerta]="superaJornada(dia)"
+                [attr.title]="superaJornada(dia) ? 'Supera la jornada de 8 h' : null"
+              >
+                {{ formato(totalDia(dia)) }}
+              </td>
+            }
+            <td class="px-3 py-2 text-center">{{ formato(totalSemana()) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutro-500">
+      <span>🔒 Ya enviado o aprobado, o con varios registros: se ajusta con otro registro desde la tarjeta.</span>
+      <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-alerta"></span> Enviado</span>
+      <span class="flex items-center gap-1"><span class="size-2 rounded-full bg-exito"></span> Aprobado</span>
+    </p>
+
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      @if (hayCambios()) {
+        <span class="text-xs text-neutro-500">Guarde los cambios antes de enviar a aprobación.</span>
+      }
+      <app-boton
+        variante="secundario"
+        [cargando]="enviando()"
+        [disabled]="hayCambios() || pendientesDeEnvio() === 0"
+        (clic)="enviar()"
+      >
+        Enviar semana a aprobación
+        @if (pendientesDeEnvio() > 0) {
+          ({{ pendientesDeEnvio() }})
+        }
+      </app-boton>
+      <app-boton [cargando]="guardando()" [disabled]="!hayCambios()" (clic)="guardar()">Guardar cambios</app-boton>
+    </div>
+  }
+</div>

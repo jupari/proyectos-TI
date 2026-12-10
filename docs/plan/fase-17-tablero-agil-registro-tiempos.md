@@ -268,6 +268,16 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
   - Se usa el arrastrar y soltar nativo y no `@angular/cdk`, para no agregar una dependencia; el
     reordenamiento dentro de la columna sí está soportado.
 
+- **Fase 5 (hecha):**
+  - **Hoja de tiempos** (`/ejecucion/hoja`, «Mis horas de la semana»): cuadrícula tarea × día sobre
+    el tiempo registrado en las tareas. Cada celda crea, ajusta o elimina el registro del día; lo
+    enviado o aprobado, o con varios registros, queda bloqueado. Admite `2h 30m`, `90m`, `1d`.
+    Permite agregar una de las tareas abiertas del usuario y «Enviar semana a aprobación».
+  - **Mi registro:** lo que viene del tablero se muestra bloqueado (marca «T») y remite a la hoja.
+  - **Bandeja de aprobación:** el registro trae `trabajos` (detalle del tiempo que lo compone) y
+    `posible_duplicado` (horas del tablero y de Jira/Tempo sobre la misma tarea y fechas, sin contar
+    lo rechazado). La pantalla muestra «Ver detalle» y el aviso; la decisión es del aprobador.
+
 ## Decisiones tomadas
 
 1. **Días ya aprobados**: se puede registrar más tiempo; genera un consolidado adicional que se

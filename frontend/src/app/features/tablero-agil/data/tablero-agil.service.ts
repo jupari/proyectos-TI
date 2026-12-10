@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { RespuestaPaginada } from '../../../core/models';
 import { TareaDetalle, TareaEscritura } from '../../tareas/data/tareas.model';
 import {
   ConfiguracionTablero,
@@ -47,5 +48,25 @@ export class TableroAgilService {
 
   registrarTiempo(cuerpo: RegistroTrabajoCuerpo): Observable<RegistroTrabajo> {
     return this.http.post<RegistroTrabajo>(`${this.base}/registros-trabajo/`, cuerpo);
+  }
+
+  /** Tiempo registrado por el usuario entre dos fechas (ambas incluidas), para la hoja de tiempos. */
+  trabajosDelRango(desde: string, hasta: string): Observable<RespuestaPaginada<RegistroTrabajo>> {
+    return this.http.get<RespuestaPaginada<RegistroTrabajo>>(`${this.base}/registros-trabajo/`, {
+      params: { mis_registros: true, fecha__gte: desde, fecha__lte: hasta, page_size: 200 },
+    });
+  }
+
+  cambiarTrabajo(id: string, horas: number): Observable<RegistroTrabajo> {
+    return this.http.patch<RegistroTrabajo>(`${this.base}/registros-trabajo/${id}/`, { horas });
+  }
+
+  eliminarTrabajo(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/registros-trabajo/${id}/`);
+  }
+
+  /** Envía a aprobación el tiempo abierto del usuario entre dos fechas. */
+  enviarTrabajos(desde: string, hasta: string): Observable<{ enviados: number }> {
+    return this.http.post<{ enviados: number }>(`${this.base}/registros-trabajo/enviar/`, { desde, hasta });
   }
 }

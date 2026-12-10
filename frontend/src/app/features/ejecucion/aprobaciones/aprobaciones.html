@@ -69,7 +69,31 @@
       @if (fila.origen === 'JIRA') {
         <app-badge valor="JIRA" etiqueta="Jira" />
       }
+      @if (fila.origen === 'TABLERO') {
+        <app-badge valor="TABLERO" etiqueta="Tablero" />
+      }
     </span>
+  </ng-template>
+  <ng-template #colDetalle let-fila>
+    @if (tieneDetalle(fila)) {
+      <span class="flex items-center gap-2">
+        @if (fila.posible_duplicado) {
+          <span
+            class="rounded-full bg-alerta/15 px-2 py-0.5 text-xs font-semibold text-alerta"
+            title="Hay horas del tablero y de Jira/Tempo sobre la misma tarea y fechas"
+          >
+            Posible duplicado
+          </span>
+        }
+        <button
+          type="button"
+          class="text-xs font-medium text-primario-700 hover:underline"
+          (click)="abrirDetalle(fila)"
+        >
+          Ver detalle
+        </button>
+      </span>
+    }
   </ng-template>
   <ng-template #colPeriodo let-fila>{{ fila.periodo_inicio | fechaCorta }} — {{ fila.periodo_fin | fechaCorta }}</ng-template>
   <ng-template #colHoras let-fila>{{ fila.horas | horas }}</ng-template>
@@ -84,7 +108,8 @@
       { clave: 'periodo_inicio', titulo: 'Periodo', plantilla: colPeriodo },
       { clave: 'horas', titulo: 'Horas', alinear: 'derecha', plantilla: colHoras },
       { clave: 'costo', titulo: 'Costo', alinear: 'derecha', plantilla: colCosto },
-      columnas[7]
+      columnas[7],
+      { clave: 'trabajos', titulo: 'Detalle', plantilla: colDetalle }
     ]"
     [filas]="respuesta()?.results ?? []"
     [cargando]="cargando()"
@@ -110,5 +135,58 @@
   <div pie class="flex gap-2">
     <app-boton variante="secundario" (clic)="cerrarDialogoRechazo()">Cancelar</app-boton>
     <app-boton variante="peligro" (clic)="confirmarRechazoSeleccionados()">Confirmar rechazo</app-boton>
+  </div>
+</app-modal>
+
+<app-modal [abierto]="detalle() !== null" titulo="Detalle del registro" tamano="lg" (cerrar)="cerrarDetalle()">
+  @if (detalle(); as d) {
+    <p class="mb-3 text-sm text-neutro-600">
+      <span class="font-medium text-neutro-800">{{ d.recurso_nombre }}</span>
+      · {{ d.proyecto_codigo }}{{ d.tarea_codigo ? ' · ' + d.tarea_codigo : '' }}
+      · {{ d.periodo_inicio | fechaCorta }}{{ d.periodo_fin !== d.periodo_inicio ? ' — ' + (d.periodo_fin | fechaCorta) : '' }}
+    </p>
+
+    @if (d.posible_duplicado) {
+      <p class="mb-3 rounded-md bg-alerta/10 px-3 py-2 text-sm text-neutro-700" role="alert">
+        <span class="font-semibold">Posible duplicado.</span>
+        Este recurso tiene, sobre la misma tarea y fechas, horas registradas en el tablero y también
+        importadas de Jira/Tempo. Revise que no se esté contando dos veces el mismo trabajo antes de aprobar.
+      </p>
+    }
+
+    @if (d.trabajos.length > 0) {
+      <table class="w-full text-sm">
+        <thead class="text-left text-xs uppercase text-neutro-500">
+          <tr>
+            <th class="py-1 pr-3">Fecha</th>
+            <th class="py-1 pr-3 text-right">Horas</th>
+            <th class="py-1">Comentario</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-neutro-100">
+          @for (t of d.trabajos; track t.id) {
+            <tr>
+              <td class="py-1.5 pr-3">{{ t.fecha | fechaCorta }}</td>
+              <td class="py-1.5 pr-3 text-right">{{ t.horas | horas }}</td>
+              <td class="py-1.5 text-neutro-700">{{ t.comentario || '—' }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr class="border-t border-neutro-200 font-medium">
+            <td class="py-1.5 pr-3">Total</td>
+            <td class="py-1.5 pr-3 text-right">{{ d.horas | horas }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    } @else {
+      <p class="text-sm text-neutro-600">
+        Este registro no se armó con tiempo de tareas del tablero, así que no tiene detalle por registro.
+      </p>
+    }
+  }
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="cerrarDetalle()">Cerrar</app-boton>
   </div>
 </app-modal>

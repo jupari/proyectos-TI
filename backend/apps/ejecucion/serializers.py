@@ -22,6 +22,8 @@ class RegistroEjecucionSerializer(serializers.ModelSerializer):
     recurso_nombre = serializers.CharField(source="recurso.nombre", read_only=True)
     registrado_por_nombre = serializers.SerializerMethodField()
     aprobado_por_nombre = serializers.SerializerMethodField()
+    trabajos = serializers.SerializerMethodField()
+    posible_duplicado = serializers.SerializerMethodField()
 
     class Meta:
         model = RegistroEjecucion
@@ -50,6 +52,8 @@ class RegistroEjecucionSerializer(serializers.ModelSerializer):
             "registrado_por_nombre",
             "origen",
             "activo",
+            "trabajos",
+            "posible_duplicado",
         ]
         read_only_fields = [
             "id",
@@ -66,6 +70,27 @@ class RegistroEjecucionSerializer(serializers.ModelSerializer):
 
     def get_registrado_por_nombre(self, obj) -> str | None:
         return obj.registrado_por.nombre_completo if obj.registrado_por else None
+
+    def get_trabajos(self, obj) -> list[dict]:
+        """Detalle del tiempo registrado en las tareas que compone un consolidado del tablero."""
+        trabajos = getattr(obj, "trabajos_activos", None)
+        if trabajos is None:
+            trabajos = obj.trabajos.filter(activo=True).order_by("fecha", "creado_en")
+        return [
+            {
+                "id": str(t.id),
+                "fecha": t.fecha.isoformat(),
+                "horas": str(t.horas),
+                "comentario": t.comentario,
+                "hora_inicio": t.hora_inicio.isoformat() if t.hora_inicio else None,
+            }
+            for t in trabajos
+        ]
+
+    def get_posible_duplicado(self, obj) -> bool:
+        """`True` si el mismo recurso tiene, sobre la misma tarea y fechas, horas del tablero y
+        de Jira/Tempo a la vez (se calcula en el queryset de la vista)."""
+        return bool(getattr(obj, "posible_duplicado", False))
 
     def get_aprobado_por_nombre(self, obj) -> str | None:
         return obj.aprobado_por.nombre_completo if obj.aprobado_por else None

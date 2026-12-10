@@ -9,6 +9,12 @@ export const ejecucionRoutes: Routes = [
     canActivate: [permisoGuard('ejecucion.registrar')],
   },
   {
+    path: 'hoja',
+    loadComponent: () =>
+      import('../tablero-agil/hoja-tiempos/hoja-tiempos').then((m) => m.HojaTiempos),
+    canActivate: [permisoGuard('ejecucion.registrar')],
+  },
+  {
     path: 'aprobaciones',
     loadComponent: () => import('./aprobaciones/aprobaciones').then((m) => m.Aprobaciones),
     canActivate: [permisoGuard('ejecucion.aprobar')],

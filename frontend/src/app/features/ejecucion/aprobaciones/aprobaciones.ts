@@ -64,6 +64,9 @@ export class Aprobaciones {
   protected readonly opcionesProyectos = signal<OpcionSelect[]>([]);
   protected readonly opcionesRecursos = signal<OpcionSelect[]>([]);
 
+  /** Registro cuyo detalle (tiempo registrado y aviso de duplicado) se está viendo. */
+  protected readonly detalle = signal<RegistroEjecucion | null>(null);
+
   protected readonly procesando = signal(false);
   protected readonly dialogoRechazoAbierto = signal(false);
   protected readonly motivoRechazo = signal('');
@@ -96,6 +99,18 @@ export class Aprobaciones {
       .subscribe((r) => this.opcionesRecursos.set(r.results.map((x) => ({ valor: x.id, etiqueta: x.nombre }))));
 
     this.cargar();
+  }
+
+  protected abrirDetalle(registro: RegistroEjecucion): void {
+    this.detalle.set(registro);
+  }
+
+  protected cerrarDetalle(): void {
+    this.detalle.set(null);
+  }
+
+  protected tieneDetalle(registro: RegistroEjecucion): boolean {
+    return registro.trabajos.length > 0 || registro.posible_duplicado;
   }
 
   private filtrosActuales(): FiltrosRegistroEjecucion {

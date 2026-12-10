@@ -25,8 +25,12 @@ export interface RegistroEjecucion extends ModeloBase {
   aprobado_en: string | null;
   registrado_por: string | null;
   registrado_por_nombre: string | null;
-  /** `MANUAL` o `JIRA` (fase 12); de solo lectura. */
-  origen: 'MANUAL' | 'JIRA';
+  /** `MANUAL`, `JIRA` (fase 12, solo lectura) o `TABLERO` (fase 17: se arma con el tiempo de las tareas). */
+  origen: 'MANUAL' | 'JIRA' | 'TABLERO';
+  /** Tiempo registrado en las tareas que compone un consolidado del tablero (fase 17). */
+  trabajos: { id: string; fecha: string; horas: string; comentario: string; hora_inicio: string | null }[];
+  /** Hay horas del tablero y de Jira/Tempo sobre la misma tarea y fechas: decide el aprobador. */
+  posible_duplicado: boolean;
 }
 
 export interface GastoEjecutado extends ModeloBase {

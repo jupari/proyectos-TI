@@ -24,7 +24,12 @@
   }
 
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-2xl font-bold text-neutro-900">Mi registro de horas</h1>
+    <div>
+      <h1 class="text-2xl font-bold text-neutro-900">Mi registro de horas</h1>
+      <a routerLink="/ejecucion/hoja" class="text-sm font-medium text-primario-700 hover:underline">
+        Ver mis horas por tarea de la semana →
+      </a>
+    </div>
     <div class="flex items-center gap-2">
       <app-select
         [opciones]="opcionesPeriodicidad"
@@ -79,6 +84,9 @@
                       🔒 {{ c.valor }}
                       @if (c.origen === 'JIRA') {
                         <span class="text-[10px] font-semibold text-primario-700">J</span>
+                      }
+                      @if (c.origen === 'TABLERO') {
+                        <span class="text-[10px] font-semibold text-primario-700">T</span>
                       }
                     </span>
                   } @else {

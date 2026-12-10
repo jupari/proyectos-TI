@@ -97,10 +97,13 @@ export interface RegistroTrabajo {
   tarea: string;
   tarea_codigo: string;
   tarea_nombre: string;
+  proyecto: string;
+  proyecto_codigo: string;
   fecha: string;
   horas: string;
   comentario: string;
   estado_aprobacion: string;
+  motivo_rechazo?: string;
   editable: boolean;
   advertencias?: string[];
 }

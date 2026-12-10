@@ -145,6 +145,9 @@ export class MiRegistro {
   }
 
   protected tituloCelda(c: CeldaCaptura): string {
+    if (c.origen === 'TABLERO') {
+      return 'Registrado desde el tablero: ajústelo en «Mis horas de la semana» o desde la tarjeta de la tarea.';
+    }
     const base = c.estado === 'APROBADO' ? 'Aprobado: para corregirlo, pida que lo reabran.' : 'Enviado a aprobación.';
     return c.origen === 'JIRA' ? `${base} Importado desde Jira/Tempo.` : base;
   }
@@ -156,7 +159,8 @@ export class MiRegistro {
   }
 
   protected estaBloqueada(celda: CeldaCaptura): boolean {
-    return celda.estado === 'APROBADO' || celda.estado === 'ENVIADO';
+    // Lo que viene del tablero se arma con el tiempo de cada tarea: se corrige en la hoja de tiempos.
+    return celda.estado === 'APROBADO' || celda.estado === 'ENVIADO' || celda.origen === 'TABLERO';
   }
 
   protected totalFila(fila: FilaCaptura): number {

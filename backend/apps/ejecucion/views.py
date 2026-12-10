@@ -1,7 +1,7 @@
 import datetime
 
 from django.conf import settings
-from django.db.models import Q, Sum
+from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, Sum, Value, When
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import action
@@ -205,6 +205,38 @@ class RegistroEjecucionViewSet(MixinAlcancePorRol, ViewSetBase):
     def get_queryset(self):
         queryset = RegistroEjecucion.objects.select_related(
             "proyecto", "tarea", "recurso", "aprobado_por", "registrado_por"
+        ).prefetch_related(
+            Prefetch(
+                "trabajos",
+                queryset=RegistroTrabajo.objects.filter(activo=True).order_by("fecha", "creado_en"),
+                to_attr="trabajos_activos",
+            )
+        )
+        # Posible duplicado: el mismo recurso y tarea con horas del tablero y de Jira/Tempo en
+        # fechas que se cruzan. Solo se marca; el aprobador decide.
+        otro = RegistroEjecucion.objects.filter(
+            activo=True,
+            recurso=OuterRef("recurso"),
+            tarea=OuterRef("tarea"),
+            periodo_inicio__lte=OuterRef("periodo_fin"),
+            periodo_fin__gte=OuterRef("periodo_inicio"),
+            origen__in=[OrigenRegistro.TABLERO, OrigenRegistro.JIRA],
+        ).exclude(
+            Q(pk=OuterRef("pk"))
+            | Q(origen=OuterRef("origen"))
+            | Q(estado_aprobacion=EstadoAprobacion.RECHAZADO)
+        )
+        queryset = queryset.annotate(
+            posible_duplicado=Case(
+                When(
+                    Q(tarea__isnull=False)
+                    & Q(origen__in=[OrigenRegistro.TABLERO, OrigenRegistro.JIRA])
+                    & ~Q(estado_aprobacion=EstadoAprobacion.RECHAZADO),
+                    then=Exists(otro),
+                ),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
         )
         if self.request.query_params.get("activo") != "false":
             queryset = queryset.filter(activo=True)
