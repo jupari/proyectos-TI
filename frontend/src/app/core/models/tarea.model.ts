@@ -19,6 +19,8 @@ export interface Tarea extends ModeloBase {
   horas_estimadas: string;
   /** Calculado (C): suma de RegistroEjecucion aprobados de la tarea. */
   horas_ejecutadas: string;
+  /** Tiempo que falta para terminar, si alguien lo indicó al registrar tiempo. */
+  horas_restantes: string | null;
   avance: string;
   orden: number;
   creada_durante_ejecucion: boolean;

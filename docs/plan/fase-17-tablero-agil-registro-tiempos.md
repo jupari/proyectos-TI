@@ -278,6 +278,18 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
     `posible_duplicado` (horas del tablero y de Jira/Tempo sobre la misma tarea y fechas, sin contar
     lo rechazado). La pantalla muestra «Ver detalle» y el aviso; la decisión es del aprobador.
 
+- **Fase 6 (hecha):**
+  - **API** (`apps/tareas/actividad.py`): `GET/POST /tareas/{id}/comentarios/`,
+    `PATCH/DELETE /tareas/{id}/comentarios/{comentario_id}/` y `GET /tareas/{id}/actividad/`.
+    Comenta quien tenga rol ADMIN, PMO, LIDER o RECURSO sobre una tarea que ve (CONSULTA solo lee);
+    edita solo el autor; elimina el autor o la PMO (eliminación lógica).
+  - **Hilo de actividad:** mezcla comentarios, tiempo registrado (un recurso solo ve el propio),
+    creación, cambios de estado y cambios de datos. Los cambios que hace el sistema solo (horas
+    ejecutadas, avance, columna, orden, fechas reales) no se muestran.
+  - **Panel lateral** (`app-panel-tarea`, en el tablero al pulsar el nombre de la tarjeta): datos,
+    descripción, subtareas, «Registrar tiempo», comentarios (publicar, editar, eliminar) y actividad.
+  - `horas_restantes` ahora se devuelve en el listado y el detalle de tareas.
+
 ## Decisiones tomadas
 
 1. **Días ya aprobados**: se puede registrar más tiempo; genera un consolidado adicional que se

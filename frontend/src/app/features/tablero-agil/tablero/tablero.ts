@@ -19,6 +19,7 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
 import { ColumnaTarjetas, ConfiguracionTablero, Tarjeta } from '../data/tablero-agil.model';
 import { TableroAgilService } from '../data/tablero-agil.service';
 import { NuevaActividad } from '../nueva-actividad/nueva-actividad';
+import { PanelTarea } from '../panel-tarea/panel-tarea';
 import { RegistrarTiempo } from '../registrar-tiempo/registrar-tiempo';
 import {
   excedeEstimacion,
@@ -51,6 +52,7 @@ const COLOR_COLUMNA: Record<EstadoTarea, string> = {
     Input,
     Modal,
     NuevaActividad,
+    PanelTarea,
     RegistrarTiempo,
     RouterLink,
     Select,
@@ -83,6 +85,8 @@ export class TableroAgil {
   protected readonly guardando = signal<string | null>(null);
 
   protected readonly tarjetaTiempo = signal<Tarjeta | null>(null);
+  protected readonly tareaPanel = signal<string | null>(null);
+  protected readonly refrescoPanel = signal(0);
   protected readonly nuevaAbierta = signal(false);
   protected readonly bloqueo = signal<{ tarjeta: Tarjeta; columna: ColumnaTarjetas } | null>(null);
   protected readonly notaBloqueo = signal('');
@@ -304,7 +308,14 @@ export class TableroAgil {
 
   protected tiempoRegistrado(): void {
     this.tarjetaTiempo.set(null);
+    this.refrescoPanel.update((n) => n + 1);
     this.recargar();
+  }
+
+  /** «Registrar tiempo» desde el panel lateral: se busca la tarjeta del tablero por su id. */
+  protected registrarDesdePanel(tareaId: string): void {
+    const tarjeta = this.todasLasTarjetas().find((t) => t.id === tareaId);
+    if (tarjeta) this.tarjetaTiempo.set(tarjeta);
   }
 
   protected actividadCreada(): void {

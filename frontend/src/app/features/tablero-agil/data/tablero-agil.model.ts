@@ -107,3 +107,32 @@ export interface RegistroTrabajo {
   editable: boolean;
   advertencias?: string[];
 }
+
+export interface ComentarioTarea {
+  id: string;
+  tarea: string;
+  texto: string;
+  autor: string | null;
+  autor_id: string | null;
+  creado_en: string;
+  editado_en: string | null;
+  puede_editar: boolean;
+  puede_eliminar: boolean;
+}
+
+export type TipoActividad = 'COMENTARIO' | 'TIEMPO' | 'ESTADO' | 'CREACION' | 'CAMBIO';
+
+/** Una línea del hilo de actividad de la tarea; los campos opcionales dependen del `tipo`. */
+export interface ItemActividad {
+  tipo: TipoActividad;
+  id: string;
+  fecha: string;
+  autor: string | null;
+  texto?: string;
+  editado?: boolean;
+  horas?: string;
+  dia?: string;
+  de?: string | null;
+  a?: string | null;
+  cambios?: { campo: string; antes: string | null; despues: string | null }[];
+}

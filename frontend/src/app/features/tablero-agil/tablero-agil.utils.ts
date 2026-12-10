@@ -98,3 +98,10 @@ export function mensajeDeError(respuesta: unknown, porDefecto: string): string {
   }
   return porDefecto;
 }
+
+/** Fecha y hora cortas para el hilo de actividad («3 mar, 14:05»). */
+export function formatoFechaHora(iso: string): string {
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return '';
+  return fecha.toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}

@@ -12,6 +12,7 @@ from apps.core.roles import codigos_roles_de, resolver_proyecto_de_instancia
 from apps.core.views import ViewSetBase
 from apps.proyectos.models import Proyecto
 
+from . import actividad as hilo
 from .filters import FiltroDependenciaTarea, FiltroTarea
 from .models import DependenciaTarea, Tarea
 from .serializers import (
@@ -25,6 +26,8 @@ from .serializers import (
 from .services import cambiar_estado_tarea, fechas_sugeridas
 from .tablero import armar_tablero, configuracion, configurar_tablero, mover_tarjeta
 
+ACCIONES_DE_COMENTARIOS = {"comentarios", "comentario", "actividad"}
+
 
 class PermisoTarea(BasePermission):
     """ADMIN: todo. PMO: todo salvo borrar. LIDER: todo en sus proyectos
@@ -37,6 +40,8 @@ class PermisoTarea(BasePermission):
 
     def has_permission(self, request, view):
         codigos = codigos_roles_de(request.user)
+        if getattr(view, "action", None) in ACCIONES_DE_COMENTARIOS:
+            return bool(request.user and request.user.is_authenticated)
         if "ADMIN" in codigos:
             return True
         if request.method == "DELETE":
@@ -73,6 +78,8 @@ class PermisoTarea(BasePermission):
 
     def has_object_permission(self, request, view, obj):
         codigos = codigos_roles_de(request.user)
+        if getattr(view, "action", None) in ACCIONES_DE_COMENTARIOS:
+            return True  # quién comenta, edita o elimina lo decide `actividad.py`
         if "ADMIN" in codigos:
             return True
         if request.method == "DELETE":
@@ -229,6 +236,46 @@ class TareaViewSet(MixinAlcancePorRol, ViewSetBase):
             nota=datos.get("nota"),
         )
         return Response(tarjeta)
+
+    @extend_schema(
+        summary="Comentarios de una tarea (GET) o nuevo comentario (POST)",
+        responses={200: {"type": "array", "items": {"type": "object"}}},
+    )
+    @action(detail=True, methods=["get", "post"], url_path="comentarios")
+    def comentarios(self, request, pk=None):
+        tarea = self.get_object()
+        if request.method == "POST":
+            comentario = hilo.crear_comentario(tarea, request.user, request.data.get("texto"))
+            return Response(comentario, status=201)
+        return Response(hilo.listar_comentarios(tarea, request.user))
+
+    @extend_schema(
+        summary="Edita (PATCH) o elimina (DELETE) un comentario de la tarea",
+        parameters=[OpenApiParameter("comentario_id", str, OpenApiParameter.PATH)],
+        responses={200: {"type": "object"}},
+    )
+    @action(
+        detail=True,
+        methods=["patch", "delete"],
+        url_path=r"comentarios/(?P<comentario_id>[^/.]+)",
+        url_name="comentario",
+    )
+    def comentario(self, request, pk=None, comentario_id=None):
+        tarea = self.get_object()
+        comentario = hilo.obtener_comentario(tarea, comentario_id)
+        if request.method == "DELETE":
+            hilo.eliminar_comentario(comentario, request.user)
+            return Response(status=204)
+        return Response(hilo.editar_comentario(comentario, request.user, request.data.get("texto")))
+
+    @extend_schema(
+        summary="Hilo de actividad de la tarea",
+        description="Comentarios, tiempo registrado y cambios, del más reciente al más antiguo.",
+        responses={200: {"type": "array", "items": {"type": "object"}}},
+    )
+    @action(detail=True, methods=["get"], url_path="actividad")
+    def actividad(self, request, pk=None):
+        return Response(hilo.actividad(self.get_object(), request.user))
 
     @extend_schema(
         summary="Árbol de tareas de un proyecto",

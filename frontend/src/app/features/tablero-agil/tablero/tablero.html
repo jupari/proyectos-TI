@@ -135,7 +135,13 @@
                     </a>
                     <span class="text-xs text-neutro-500">{{ ETIQUETAS_TIPO[t.tipo] }}</span>
                   </div>
-                  <p class="text-sm font-semibold text-neutro-900">{{ t.nombre }}</p>
+                  <button
+                    type="button"
+                    class="text-left text-sm font-semibold text-neutro-900 hover:text-primario-700 hover:underline"
+                    (click)="tareaPanel.set(t.id)"
+                  >
+                    {{ t.nombre }}
+                  </button>
                   @if (t.padre) {
                     <p class="truncate text-xs text-neutro-500" [attr.title]="t.padre.nombre">
                       ↳ {{ t.padre.codigo }} · {{ t.padre.nombre }}
@@ -258,6 +264,13 @@
   [horasPorJornada]="horasPorJornada()"
   (cerrar)="tarjetaTiempo.set(null)"
   (registrado)="tiempoRegistrado()"
+/>
+
+<app-panel-tarea
+  [tareaId]="tareaPanel()"
+  [refrescar]="refrescoPanel()"
+  (cerrar)="tareaPanel.set(null)"
+  (registrarTiempo)="registrarDesdePanel($event)"
 />
 
 <app-nueva-actividad

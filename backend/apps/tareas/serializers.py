@@ -122,6 +122,7 @@ class TareaListaSerializer(serializers.ModelSerializer):
             "fecha_fin_real",
             "horas_estimadas",
             "horas_ejecutadas",
+            "horas_restantes",
             "avance",
             "orden",
             "creada_durante_ejecucion",

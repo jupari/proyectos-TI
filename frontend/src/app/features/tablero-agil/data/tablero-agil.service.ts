@@ -6,8 +6,10 @@ import { environment } from '../../../../environments/environment';
 import { RespuestaPaginada } from '../../../core/models';
 import { TareaDetalle, TareaEscritura } from '../../tareas/data/tareas.model';
 import {
+  ComentarioTarea,
   ConfiguracionTablero,
   FiltrosTablero,
+  ItemActividad,
   MoverTarjetaCuerpo,
   RegistroTrabajo,
   RegistroTrabajoCuerpo,
@@ -48,6 +50,26 @@ export class TableroAgilService {
 
   registrarTiempo(cuerpo: RegistroTrabajoCuerpo): Observable<RegistroTrabajo> {
     return this.http.post<RegistroTrabajo>(`${this.base}/registros-trabajo/`, cuerpo);
+  }
+
+  comentarios(tarea: string): Observable<ComentarioTarea[]> {
+    return this.http.get<ComentarioTarea[]>(`${this.base}/tareas/${tarea}/comentarios/`);
+  }
+
+  crearComentario(tarea: string, texto: string): Observable<ComentarioTarea> {
+    return this.http.post<ComentarioTarea>(`${this.base}/tareas/${tarea}/comentarios/`, { texto });
+  }
+
+  editarComentario(tarea: string, id: string, texto: string): Observable<ComentarioTarea> {
+    return this.http.patch<ComentarioTarea>(`${this.base}/tareas/${tarea}/comentarios/${id}/`, { texto });
+  }
+
+  eliminarComentario(tarea: string, id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/tareas/${tarea}/comentarios/${id}/`);
+  }
+
+  actividad(tarea: string): Observable<ItemActividad[]> {
+    return this.http.get<ItemActividad[]>(`${this.base}/tareas/${tarea}/actividad/`);
   }
 
   /** Tiempo registrado por el usuario entre dos fechas (ambas incluidas), para la hoja de tiempos. */
