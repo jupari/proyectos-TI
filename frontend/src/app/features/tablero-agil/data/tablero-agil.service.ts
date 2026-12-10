@@ -7,6 +7,7 @@ import { RespuestaPaginada } from '../../../core/models';
 import { TareaDetalle, TareaEscritura } from '../../tareas/data/tareas.model';
 import {
   Backlog,
+  CambioTablero,
   ComentarioTarea,
   ConfiguracionTablero,
   FiltrosTablero,
@@ -64,6 +65,10 @@ export class TableroAgilService {
 
   cambiarTipoTablero(proyecto: string, tipo: 'SCRUM' | 'KANBAN'): Observable<ConfiguracionTablero> {
     return this.http.put<ConfiguracionTablero>(`${this.base}/proyectos/${proyecto}/tablero/`, { tipo });
+  }
+
+  configurarTablero(proyecto: string, cuerpo: CambioTablero): Observable<ConfiguracionTablero> {
+    return this.http.put<ConfiguracionTablero>(`${this.base}/proyectos/${proyecto}/tablero/`, cuerpo);
   }
 
   crearSprint(proyecto: string, cuerpo: SprintEntrada): Observable<Sprint> {

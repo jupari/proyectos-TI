@@ -300,6 +300,11 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
   - **Pantalla** (`app-backlog-tablero`): pestañas «Tablero | Backlog» en un proyecto Scrum, sprints
     y backlog con arrastrar y soltar o «Mover a…», crear, editar, iniciar y completar sprints, y
     botón para cambiar el proyecto entre Scrum y Kanban. El tablero muestra el sprint activo.
+- **Fase 8 (hecha):** botón «Configurar tablero» (solo ADMIN, PMO o líder del proyecto) con una
+  ventana (`app-configurar-tablero`) para renombrar, agregar, quitar y reordenar columnas, elegir el
+  estado que representa cada una, poner el límite de tareas en curso, y ajustar la duración del
+  sprint y las horas de la jornada. Valida en pantalla las mismas reglas del servidor (nombres
+  únicos, al menos una columna de Pendiente, En progreso y Completada). Usa el `PUT` existente.
 
 ## Decisiones tomadas
 

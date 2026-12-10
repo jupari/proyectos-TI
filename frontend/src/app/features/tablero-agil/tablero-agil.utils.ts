@@ -1,3 +1,4 @@
+import { ETIQUETAS_ESTADO_TAREA, EstadoTarea } from '../../core/models';
 import { Tarjeta } from './data/tablero-agil.model';
 
 /** Interpreta el tiempo al estilo Jira: «2h 30m», «1d», «1d 4h», «90m», «1.5h» o «1,5».
@@ -149,4 +150,42 @@ export function diasRestantes(fin: string | null, hoy: string): number | null {
   const [ha, hm, hd] = hoy.split('-').map(Number);
   const dias = Math.round((new Date(a, m - 1, d).getTime() - new Date(ha, hm - 1, hd).getTime()) / 86_400_000);
   return Math.max(0, dias);
+}
+
+/** Estados que el tablero debe tener siempre en alguna columna (igual que el servidor). */
+export const ESTADOS_OBLIGATORIOS: EstadoTarea[] = ['PENDIENTE', 'EN_PROGRESO', 'COMPLETADA'];
+
+/** Una columna mientras se edita; `clave` solo sirve para que la lista no se repinte al reordenar. */
+export interface ColumnaEdicion {
+  clave: number;
+  id: string | null;
+  nombre: string;
+  estado: EstadoTarea;
+  limite_wip: number | null;
+}
+
+/** Revisa las columnas antes de guardar con las mismas reglas del servidor. Devuelve el primer
+ * problema en lenguaje claro, o `null` si todo está bien. */
+export function validarColumnas(columnas: ColumnaEdicion[]): string | null {
+  if (columnas.length === 0) return 'El tablero necesita al menos una columna.';
+  const nombres = columnas.map((c) => c.nombre.trim().toLowerCase());
+  if (nombres.some((n) => !n)) return 'Todas las columnas necesitan un nombre.';
+  if (new Set(nombres).size !== nombres.length) return 'Los nombres de las columnas no pueden repetirse.';
+  if (columnas.some((c) => c.limite_wip !== null && (!Number.isInteger(c.limite_wip) || c.limite_wip < 1))) {
+    return 'El límite de tareas en curso debe ser un número entero de 1 o más.';
+  }
+  const faltan = ESTADOS_OBLIGATORIOS.filter((e) => !columnas.some((c) => c.estado === e));
+  if (faltan.length > 0) {
+    return `Debe haber al menos una columna para: ${faltan.map((e) => ETIQUETAS_ESTADO_TAREA[e]).join(', ')}.`;
+  }
+  return null;
+}
+
+/** Sube (`delta` = -1) o baja (`delta` = 1) una columna sin mutar la lista original. */
+export function moverColumna(columnas: ColumnaEdicion[], indice: number, delta: number): ColumnaEdicion[] {
+  const destino = indice + delta;
+  if (indice < 0 || indice >= columnas.length || destino < 0 || destino >= columnas.length) return columnas;
+  const copia = [...columnas];
+  [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
+  return copia;
 }

@@ -8,6 +8,7 @@ import { ConfirmacionService } from '../../../core/ui/confirmacion.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { ProyectosService } from '../../proyectos/data/proyectos.service';
 import { BacklogTablero } from '../backlog/backlog';
+import { ConfigurarTablero } from '../configurar/configurar';
 import { ConfiguracionTablero } from '../data/tablero-agil.model';
 import { TableroAgilService } from '../data/tablero-agil.service';
 import { TableroAgil } from '../tablero/tablero';
@@ -20,7 +21,7 @@ type Vista = 'tablero' | 'backlog';
 @Component({
   selector: 'app-proyecto-tablero',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BacklogTablero, RouterLink, TableroAgil],
+  imports: [BacklogTablero, ConfigurarTablero, RouterLink, TableroAgil],
   template: `
     <div class="flex flex-col gap-4">
       <header class="flex flex-wrap items-end justify-between gap-3">
@@ -37,14 +38,23 @@ type Vista = 'tablero' | 'backlog';
         </div>
         @if (config(); as c) {
           @if (puedeGestionar()) {
-            <button
-              type="button"
-              class="rounded-md border border-neutro-200 px-3 py-1.5 text-sm font-medium text-neutro-700 hover:bg-neutro-50 disabled:opacity-50"
-              [disabled]="cambiandoTipo()"
-              (click)="cambiarTipo(c)"
-            >
-              {{ c.tipo === 'SCRUM' ? 'Cambiar a Kanban' : 'Cambiar a Scrum' }}
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="rounded-md border border-neutro-200 px-3 py-1.5 text-sm font-medium text-neutro-700 hover:bg-neutro-50"
+                (click)="configurando.set(true)"
+              >
+                Configurar tablero
+              </button>
+              <button
+                type="button"
+                class="rounded-md border border-neutro-200 px-3 py-1.5 text-sm font-medium text-neutro-700 hover:bg-neutro-50 disabled:opacity-50"
+                [disabled]="cambiandoTipo()"
+                (click)="cambiarTipo(c)"
+              >
+                {{ c.tipo === 'SCRUM' ? 'Cambiar a Kanban' : 'Cambiar a Scrum' }}
+              </button>
+            </div>
           }
         }
       </header>
@@ -65,6 +75,14 @@ type Vista = 'tablero' | 'backlog';
           }
         </div>
       }
+
+      <app-configurar-tablero
+        [abierto]="configurando()"
+        [proyectoId]="proyectoId()"
+        [config]="config()"
+        (cerrar)="configurando.set(false)"
+        (guardado)="alConfigurar($event)"
+      />
 
       @for (clave of [claveTablero()]; track clave) {
         @if (esScrum() && vista() === 'backlog') {
@@ -96,6 +114,7 @@ export class ProyectoTablero {
   protected readonly config = signal<ConfiguracionTablero | null>(null);
   protected readonly vista = signal<Vista>('tablero');
   protected readonly cambiandoTipo = signal(false);
+  protected readonly configurando = signal(false);
   /** Cambia al cambiar el tipo de tablero para que el tablero se arme de nuevo. */
   protected readonly claveTablero = signal(0);
 
@@ -114,6 +133,12 @@ export class ProyectoTablero {
       error: () => this.titulo.set(''),
     });
     this.servicio.configuracion(this.proyectoId()).subscribe({ next: (c) => this.config.set(c) });
+  }
+
+  protected alConfigurar(config: ConfiguracionTablero): void {
+    this.config.set(config);
+    this.configurando.set(false);
+    this.claveTablero.update((n) => n + 1);
   }
 
   protected async cambiarTipo(actual: ConfiguracionTablero): Promise<void> {

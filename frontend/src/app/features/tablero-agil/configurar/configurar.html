@@ -1,0 +1,109 @@
+<app-modal [abierto]="abierto()" titulo="Configurar tablero" (cerrar)="cerrar.emit()">
+  <div class="flex flex-col gap-5">
+    <section aria-labelledby="titulo-columnas">
+      <h3 id="titulo-columnas" class="text-sm font-bold text-neutro-900">Columnas</h3>
+      <p class="mt-0.5 text-xs text-neutro-500">
+        Cada columna equivale a un estado de la tarea: al mover una tarjeta a ella, la tarea toma ese estado.
+        El límite de tareas en curso avisa cuando la columna se excede. Debe haber al menos una columna de
+        Pendiente, En progreso y Completada.
+      </p>
+
+      <div class="mt-3 hidden grid-cols-[1fr_11rem_5.5rem_6.5rem] gap-2 px-1 text-xs font-medium text-neutro-500 sm:grid">
+        <span>Nombre</span>
+        <span>Estado de la tarea</span>
+        <span title="Máximo de tareas a la vez en la columna">Límite</span>
+        <span class="text-right">Orden</span>
+      </div>
+
+      <ul class="mt-1 flex flex-col gap-2">
+        @for (c of columnas(); track c.clave; let i = $index; let ultima = $last) {
+          <li class="grid grid-cols-1 items-start gap-2 rounded-md border border-neutro-200 p-2 sm:grid-cols-[1fr_11rem_5.5rem_6.5rem] sm:border-0 sm:p-0">
+            <app-input
+              [attr.aria-label]="'Nombre de la columna ' + (i + 1)"
+              placeholder="Nombre de la columna"
+              [ngModel]="c.nombre"
+              (ngModelChange)="cambiar(c.clave, { nombre: $event })"
+              [name]="'nombre' + c.clave"
+            />
+            <app-select
+              [opciones]="opcionesEstado"
+              [ngModel]="c.estado"
+              (ngModelChange)="cambiar(c.clave, { estado: $event })"
+              [name]="'estado' + c.clave"
+            />
+            <input
+              type="number"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              placeholder="Sin límite"
+              class="h-10 w-full rounded-md border border-neutro-300 bg-surface px-2 text-sm text-neutro-900 focus:border-primario-500 focus:outline-none focus:ring-2 focus:ring-primario-200"
+              [attr.aria-label]="'Límite de tareas en curso de la columna ' + (i + 1)"
+              [value]="c.limite_wip ?? ''"
+              (input)="cambiarLimite(c.clave, $any($event.target).value)"
+            />
+            <div class="flex items-center justify-end gap-1">
+              <button
+                type="button"
+                class="rounded-md border border-neutro-200 px-2 py-2 text-xs text-neutro-600 hover:bg-neutro-50 disabled:opacity-40"
+                [disabled]="i === 0"
+                [attr.aria-label]="'Subir la columna ' + (c.nombre || i + 1)"
+                (click)="mover(i, -1)"
+              >↑</button>
+              <button
+                type="button"
+                class="rounded-md border border-neutro-200 px-2 py-2 text-xs text-neutro-600 hover:bg-neutro-50 disabled:opacity-40"
+                [disabled]="ultima"
+                [attr.aria-label]="'Bajar la columna ' + (c.nombre || i + 1)"
+                (click)="mover(i, 1)"
+              >↓</button>
+              <button
+                type="button"
+                class="rounded-md border border-peligro/30 px-2 py-2 text-xs text-peligro hover:bg-peligro/5"
+                [attr.aria-label]="'Quitar la columna ' + (c.nombre || i + 1)"
+                (click)="quitar(c.clave)"
+              >✕</button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      <button
+        type="button"
+        class="mt-2 rounded-md border border-dashed border-neutro-300 px-3 py-1.5 text-sm font-medium text-primario-700 hover:bg-neutro-50"
+        (click)="agregar()"
+      >
+        + Agregar columna
+      </button>
+      <p class="mt-2 text-xs text-neutro-500">
+        Si quita una columna, sus tareas no se pierden: pasan a otra columna con el mismo estado.
+      </p>
+    </section>
+
+    <section aria-labelledby="titulo-ajustes" class="grid grid-cols-2 gap-3">
+      <h3 id="titulo-ajustes" class="col-span-2 text-sm font-bold text-neutro-900">Ajustes</h3>
+      <app-input
+        etiqueta="Duración del sprint (días)"
+        ayuda="Se usa al iniciar un sprint sin fechas."
+        [ngModel]="duracion()"
+        (ngModelChange)="duracion.set($event)"
+        name="duracionSprint"
+      />
+      <app-input
+        etiqueta="Horas de una jornada"
+        ayuda="«1d» equivale a estas horas al registrar tiempo."
+        [ngModel]="jornada()"
+        (ngModelChange)="jornada.set($event)"
+        name="horasJornada"
+      />
+    </section>
+
+    @if (errorForm()) {
+      <p class="rounded-md bg-peligro/10 px-3 py-2 text-sm text-peligro" role="alert">{{ errorForm() }}</p>
+    }
+  </div>
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="cerrar.emit()">Cancelar</app-boton>
+    <app-boton [cargando]="guardando()" (clic)="guardar()">Guardar</app-boton>
+  </div>
+</app-modal>

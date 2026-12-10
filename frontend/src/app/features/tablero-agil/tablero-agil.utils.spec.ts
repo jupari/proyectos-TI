@@ -1,14 +1,17 @@
 import { Tarjeta } from './data/tablero-agil.model';
 import {
+  ColumnaEdicion,
   diasRestantes,
   excedeEstimacion,
   formatearDuracion,
   iniciales,
   mensajeDeError,
   moverEnColumnas,
+  moverColumna,
   moverEntreListas,
   parsearDuracion,
   porcentajeHoras,
+  validarColumnas,
 } from './tablero-agil.utils';
 
 const tarjeta = (id: string, extra: Partial<Tarjeta> = {}): Tarjeta =>
@@ -148,5 +151,47 @@ describe('diasRestantes', () => {
     expect(diasRestantes('2026-03-04', '2026-03-04')).toBe(0);
     expect(diasRestantes('2026-03-01', '2026-03-04')).toBe(0);
     expect(diasRestantes(null, '2026-03-04')).toBeNull();
+  });
+});
+
+describe('columnas del tablero', () => {
+  const col = (clave: number, nombre: string, estado: ColumnaEdicion['estado'], limite_wip: number | null = null): ColumnaEdicion => ({
+    clave,
+    id: null,
+    nombre,
+    estado,
+    limite_wip,
+  });
+  const validas = [col(1, 'Por hacer', 'PENDIENTE'), col(2, 'En curso', 'EN_PROGRESO', 3), col(3, 'Hecha', 'COMPLETADA')];
+
+  it('acepta una configuración completa', () => {
+    expect(validarColumnas(validas)).toBeNull();
+  });
+
+  it('exige columnas y nombres', () => {
+    expect(validarColumnas([])).toContain('al menos una columna');
+    expect(validarColumnas([...validas, col(4, '  ', 'BLOQUEADA')])).toContain('nombre');
+  });
+
+  it('rechaza nombres repetidos sin importar mayúsculas', () => {
+    expect(validarColumnas([...validas, col(4, 'EN CURSO', 'EN_REVISION')])).toContain('repetirse');
+  });
+
+  it('exige pendiente, en progreso y completada', () => {
+    const mensaje = validarColumnas([col(1, 'Por hacer', 'PENDIENTE'), col(2, 'Hecha', 'COMPLETADA')]);
+    expect(mensaje).toContain('En progreso');
+  });
+
+  it('valida el límite de tareas en curso', () => {
+    expect(validarColumnas([col(1, 'Por hacer', 'PENDIENTE', 0), ...validas.slice(1)])).toContain('límite');
+    expect(validarColumnas([col(1, 'Por hacer', 'PENDIENTE', 1.5), ...validas.slice(1)])).toContain('límite');
+  });
+
+  it('mueve una columna sin mutar la lista y respeta los extremos', () => {
+    const bajada = moverColumna(validas, 0, 1);
+    expect(bajada.map((c) => c.clave)).toEqual([2, 1, 3]);
+    expect(validas.map((c) => c.clave)).toEqual([1, 2, 3]);
+    expect(moverColumna(validas, 0, -1)).toBe(validas);
+    expect(moverColumna(validas, 2, 1)).toBe(validas);
   });
 });

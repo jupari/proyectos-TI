@@ -30,6 +30,13 @@ export interface ConfiguracionTablero {
   columnas: ColumnaConfig[];
 }
 
+export interface CambioTablero {
+  tipo?: TipoTablero;
+  duracion_sprint_dias?: number;
+  horas_por_jornada?: number;
+  columnas?: { id?: string | null; nombre: string; estado: EstadoTarea; limite_wip: number | null }[];
+}
+
 export interface Tarjeta {
   id: string;
   codigo: string;
