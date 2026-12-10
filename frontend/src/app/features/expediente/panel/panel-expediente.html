@@ -28,12 +28,15 @@
         (drop)="alSoltar($event)"
       >
         <p class="mb-2 text-neutro-500">Arrastre archivos aquí o</p>
-        <div class="flex items-center justify-center gap-2">
+        <div class="flex flex-wrap items-end justify-center gap-3 text-left">
+          <div class="w-64">
           <app-select
+            etiqueta="Categoría del documento"
             [opciones]="opcionesCategoria"
             [ngModel]="categoriaNueva()"
             (ngModelChange)="categoriaNueva.set($event)"
           />
+          </div>
           <label class="cursor-pointer rounded-panel bg-boton px-3 py-1.5 text-sm text-white hover:bg-boton-hover">
             Elegir archivos
             <input type="file" multiple class="hidden" (change)="alSeleccionarArchivos($event)" />

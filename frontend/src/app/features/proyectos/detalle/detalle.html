@@ -187,6 +187,7 @@
           class="mb-3 rounded-panel px-3 py-2 text-sm"
           [class]="sumaPesosFases() === 100 ? 'bg-exito/10 text-exito' : 'bg-alerta/10 text-alerta'"
         >
+          El peso es el porcentaje que aporta cada fase al avance total del proyecto (no son horas ni días).
           Suma de pesos: {{ sumaPesosFases() }}%
           @if (sumaPesosFases() !== 100 && fasesEditables().length > 0) {
             — debe sumar 100%
@@ -195,7 +196,7 @@
         <table class="w-full text-left text-sm">
           <thead class="border-b border-primario-100 text-xs uppercase tracking-wide text-primario-800">
             <tr>
-              <th class="py-2 font-semibold">#</th><th class="py-2 font-semibold">Nombre</th><th class="py-2 font-semibold">Peso</th>
+              <th class="py-2 font-semibold">#</th><th class="py-2 font-semibold">Nombre</th><th class="py-2 font-semibold" title="Porcentaje que aporta esta fase al avance total del proyecto">Peso (% del proyecto)</th>
               <th class="py-2 font-semibold">Inicio plan</th><th class="py-2 font-semibold">Fin plan</th><th class="py-2 font-semibold">Estado</th>
               <th class="py-2 font-semibold"></th>
             </tr>
@@ -540,10 +541,12 @@
     @if (pestanaActiva() === 'cronograma') {
       <app-card titulo="Cronograma">
         <div class="mb-3 flex items-center justify-between">
-          <p class="text-xs text-neutro-500">
-            Barra clara: plan. Barra oscura superpuesta: avance. Línea bajo la barra: fechas
-            reales. Rombo: hito.
-          </p>
+          <ul class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutro-600">
+            <li class="flex items-center gap-1.5"><span class="h-3 w-6 rounded bg-primario-100"></span>Plan</li>
+            <li class="flex items-center gap-1.5"><span class="h-3 w-6 rounded bg-primario-500"></span>Avance</li>
+            <li class="flex items-center gap-1.5"><span class="h-0.5 w-6 bg-neutro-800"></span>Fechas reales</li>
+            <li class="flex items-center gap-1.5"><span class="text-alerta">◆</span>Hito</li>
+          </ul>
           <div class="flex gap-1">
             <app-boton
               tamano="sm"
@@ -567,8 +570,8 @@
         } @else if (filasCronograma().length > 0) {
           <div class="overflow-x-auto">
             <div
-              class="grid gap-y-1"
-              [style.grid-template-columns]="'180px repeat(' + periodosCronograma().length + ', minmax(48px, 1fr))'"
+              class="grid items-center gap-y-0.5"
+              [style.grid-template-columns]="'minmax(260px, 340px) repeat(' + periodosCronograma().length + ', minmax(56px, 1fr))'"
             >
               <div class="sticky left-0 z-10 bg-surface" [style.grid-row]="1" [style.grid-column]="1"></div>
               @for (periodo of periodosCronograma(); track periodo.etiqueta; let i = $index) {
@@ -583,11 +586,13 @@
 
               @for (hito of proyecto()!.hitos; track hito.id; let i = $index) {
                 <div
-                  class="sticky left-0 z-10 bg-surface text-[11px] text-neutro-400"
+                  class="sticky left-0 z-10 flex items-baseline gap-1.5 bg-surface py-1 pr-2 text-xs text-neutro-700"
                   [style.grid-row]="2 + i"
                   [style.grid-column]="1"
                 >
-                  Hito
+                  <span class="text-alerta" aria-hidden="true">◆</span>
+                  <span class="font-semibold">{{ hito.nombre }}</span>
+                  <span class="text-neutro-500">{{ hito.fecha_plan | fechaCorta }}</span>
                 </div>
                 <div
                   class="relative h-5"
@@ -601,16 +606,21 @@
 
               @for (fila of filasCronograma(); track fila.tarea_id; let i = $index) {
                 <div
-                  class="sticky left-0 z-10 truncate bg-surface pr-2 text-xs text-neutro-700"
+                  class="sticky left-0 z-10 flex flex-col gap-0.5 border-t border-neutro-100 bg-surface py-1.5 pr-2"
                   [style.grid-row]="2 + proyecto()!.hitos.length + i"
                   [style.grid-column]="1"
-                  [style.padding-left.px]="12 + (fila.nivel - 1) * 12"
-                  [title]="fila.nombre"
+                  [style.padding-left.px]="(fila.nivel - 1) * 14"
                 >
-                  {{ fila.codigo }} · {{ fila.nombre }}
+                  <span class="text-xs font-semibold text-neutro-900">
+                    <span class="text-neutro-500">{{ fila.codigo }}</span> · {{ fila.nombre }}
+                  </span>
+                  <span class="text-[11px] text-neutro-500">
+                    {{ fila.inicio_plan | fechaCorta }} → {{ fila.fin_plan | fechaCorta }}
+                    · {{ numero(fila.avance) }}% · {{ fila.responsable ?? 'Sin responsable' }}
+                  </span>
                 </div>
                 <div
-                  class="relative h-5 rounded bg-primario-100"
+                  class="relative h-5 self-center rounded bg-primario-100"
                   [style.grid-row]="2 + proyecto()!.hitos.length + i"
                   [style.grid-column]="columnaInicioPlan(fila) + ' / ' + columnaFinPlan(fila)"
                   [title]="tituloDependencias(fila)"
@@ -622,7 +632,7 @@
                 </div>
                 @if (columnaInicioReal(fila) !== null && columnaFinReal(fila) !== null) {
                   <div
-                    class="relative h-5 self-end"
+                    class="relative h-5 self-center"
                     [style.grid-row]="2 + proyecto()!.hitos.length + i"
                     [style.grid-column]="columnaInicioReal(fila) + ' / ' + columnaFinReal(fila)"
                   >
