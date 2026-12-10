@@ -311,3 +311,32 @@ class MoverTarjetaSerializer(serializers.Serializer):
     posicion = serializers.IntegerField(required=False, allow_null=True, min_value=0)
     actualizado_en = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     nota = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+
+class SprintCrearSerializer(serializers.Serializer):
+    nombre = serializers.CharField(max_length=200)
+    fecha_inicio = serializers.DateField(required=False, allow_null=True)
+    fecha_fin = serializers.DateField(required=False, allow_null=True)
+    meta = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class SprintCambioSerializer(serializers.Serializer):
+    nombre = serializers.CharField(max_length=200, required=False)
+    fecha_inicio = serializers.DateField(required=False, allow_null=True)
+    fecha_fin = serializers.DateField(required=False, allow_null=True)
+    meta = serializers.CharField(required=False, allow_blank=True)
+
+
+class SprintCerrarSerializer(serializers.Serializer):
+    """`destino`: sprint al que pasa lo no terminado; sin él, vuelve al backlog."""
+
+    destino = serializers.UUIDField(required=False, allow_null=True, default=None)
+
+
+class AsignarSprintSerializer(serializers.Serializer):
+    tareas = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=200)
+    sprint = serializers.UUIDField(required=False, allow_null=True, default=None)
+
+
+class ReordenarSerializer(serializers.Serializer):
+    tareas = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=500)

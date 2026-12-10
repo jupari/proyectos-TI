@@ -13,11 +13,17 @@ from apps.core.views import ViewSetBase
 from apps.proyectos.models import Proyecto
 
 from . import actividad as hilo
+from . import sprints as servicio_sprints
 from .filters import FiltroDependenciaTarea, FiltroTarea
-from .models import DependenciaTarea, Tarea
+from .models import DependenciaTarea, Sprint, Tarea
 from .serializers import (
+    AsignarSprintSerializer,
     DependenciaTareaSerializer,
     MoverTarjetaSerializer,
+    ReordenarSerializer,
+    SprintCambioSerializer,
+    SprintCerrarSerializer,
+    SprintCrearSerializer,
     TableroConfiguracionSerializer,
     TareaDetalleSerializer,
     TareaEscrituraSerializer,
@@ -456,3 +462,153 @@ class TableroTarjetasView(_TableroBase):
             {"id": str(recurso.id), "nombre": recurso.nombre} if recurso is not None else None
         )
         return Response(datos)
+
+
+# --- sprints y backlog (fase 17, fase 7) -------------------------------------------------
+
+
+def _exigir_gestor(request, proyecto):
+    codigos = codigos_roles_de(request.user)
+    es_gestor = "LIDER" in codigos and _es_gestor(request.user, proyecto)
+    if not (codigos & {"ADMIN", "PMO"} or es_gestor):
+        raise PermissionDenied("Solo la PMO o el gerente del proyecto gestionan los sprints.")
+
+
+class _SprintBase(_TableroBase):
+    def _tareas_del_proyecto(self, proyecto):
+        return self.filtrar_por_rol(Tarea.objects.filter(proyecto=proyecto, activo=True))
+
+    def _sprint(self, sprint_id, *, gestionar=True):
+        sprint = Sprint.objects.select_related("proyecto").filter(pk=sprint_id, activo=True).first()
+        if sprint is None:
+            raise NotFound("El sprint no existe.")
+        proyecto = self._proyecto(sprint.proyecto_id)  # 404 si no ve el proyecto
+        if gestionar:
+            _exigir_gestor(self.request, proyecto)
+        return sprint
+
+
+class BacklogView(_SprintBase):
+    @extend_schema(
+        summary="Sprints sin cerrar y backlog de un proyecto",
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        return Response(
+            servicio_sprints.armar_backlog(proyecto, self._tareas_del_proyecto(proyecto))
+        )
+
+
+class BacklogReordenarView(_SprintBase):
+    @extend_schema(
+        summary="Fija el orden de las tareas indicadas",
+        request=ReordenarSerializer,
+        responses={200: {"type": "object"}},
+    )
+    def post(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        _exigir_gestor(request, proyecto)
+        entrada = ReordenarSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        total = servicio_sprints.reordenar(
+            entrada.validated_data["tareas"], self._tareas_del_proyecto(proyecto), request.user
+        )
+        return Response({"ordenadas": total})
+
+
+class SprintsProyectoView(_SprintBase):
+    @extend_schema(
+        summary="Todos los sprints del proyecto",
+        responses={200: {"type": "array", "items": {"type": "object"}}},
+    )
+    def get(self, request, proyecto_id):
+        return Response(servicio_sprints.listar_sprints(self._proyecto(proyecto_id)))
+
+    @extend_schema(
+        summary="Crea un sprint",
+        request=SprintCrearSerializer,
+        responses={201: {"type": "object"}},
+    )
+    def post(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        _exigir_gestor(request, proyecto)
+        entrada = SprintCrearSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        sprint = servicio_sprints.crear_sprint(proyecto, request.user, **entrada.validated_data)
+        return Response(sprint, status=201)
+
+
+class SprintAsignarView(_SprintBase):
+    @extend_schema(
+        summary="Asigna tareas a un sprint, o las devuelve al backlog si `sprint` es nulo",
+        request=AsignarSprintSerializer,
+        responses={200: {"type": "object"}},
+    )
+    def post(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        _exigir_gestor(request, proyecto)
+        entrada = AsignarSprintSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        ids = set(datos["tareas"])
+        tareas = list(
+            self._tareas_del_proyecto(proyecto).filter(pk__in=ids).select_related("sprint")
+        )
+        if len(tareas) != len(ids):
+            raise NotFound("Alguna tarea no existe en este proyecto.")
+        sprint = None
+        if datos["sprint"]:
+            sprint = Sprint.objects.filter(
+                pk=datos["sprint"], proyecto=proyecto, activo=True
+            ).first()
+            if sprint is None:
+                raise NotFound("El sprint no existe en este proyecto.")
+        total = servicio_sprints.asignar_a_sprint(proyecto, tareas, sprint, request.user)
+        return Response({"asignadas": total})
+
+
+class SprintDetalleView(_SprintBase):
+    @extend_schema(
+        summary="Cambia nombre, fechas o meta de un sprint creado en la aplicación",
+        request=SprintCambioSerializer,
+        responses={200: {"type": "object"}},
+    )
+    def patch(self, request, sprint_id):
+        sprint = self._sprint(sprint_id)
+        entrada = SprintCambioSerializer(data=request.data, partial=True)
+        entrada.is_valid(raise_exception=True)
+        return Response(
+            servicio_sprints.editar_sprint(sprint, request.user, dict(entrada.validated_data))
+        )
+
+    @extend_schema(summary="Elimina un sprint que no ha empezado", responses={204: None})
+    def delete(self, request, sprint_id):
+        servicio_sprints.eliminar_sprint(self._sprint(sprint_id), request.user)
+        return Response(status=204)
+
+
+class SprintIniciarView(_SprintBase):
+    @extend_schema(summary="Inicia el sprint", request=None, responses={200: {"type": "object"}})
+    def post(self, request, sprint_id):
+        return Response(servicio_sprints.iniciar_sprint(self._sprint(sprint_id), request.user))
+
+
+class SprintCerrarView(_SprintBase):
+    @extend_schema(
+        summary="Cierra el sprint; lo no terminado vuelve al backlog o pasa a otro sprint",
+        request=SprintCerrarSerializer,
+        responses={200: {"type": "object"}},
+    )
+    def post(self, request, sprint_id):
+        sprint = self._sprint(sprint_id)
+        entrada = SprintCerrarSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        destino = None
+        if entrada.validated_data["destino"]:
+            destino = Sprint.objects.filter(
+                pk=entrada.validated_data["destino"], proyecto=sprint.proyecto, activo=True
+            ).first()
+            if destino is None:
+                raise NotFound("El sprint de destino no existe en este proyecto.")
+        return Response(servicio_sprints.cerrar_sprint(sprint, request.user, destino=destino))

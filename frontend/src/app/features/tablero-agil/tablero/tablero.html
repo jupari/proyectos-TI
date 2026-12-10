@@ -69,10 +69,27 @@
       @if (c.sincronizado_jira) {
         · Proyecto sincronizado con Jira: las tareas importadas se mueven en Jira, aquí solo se registra tiempo.
       }
-      @if (c.tipo === 'SCRUM' && !c.sprint_activo) {
-        · No hay un sprint activo, por eso no se muestran tarjetas.
-      }
     </p>
+    @if (c.tipo === 'SCRUM') {
+      @if (c.sprint_activo; as sp) {
+        <p class="rounded-md bg-primario-50 px-3 py-2 text-sm text-neutro-700">
+          <span class="font-semibold text-neutro-900">{{ sp.nombre }}</span>
+          @if (sp.fecha_inicio && sp.fecha_fin) {
+            · {{ sp.fecha_inicio | fechaCorta }} → {{ sp.fecha_fin | fechaCorta }}
+          }
+          @if (diasDelSprint() !== null) {
+            · quedan {{ diasDelSprint() }} día(s)
+          }
+          @if (sp.meta) {
+            · 🎯 {{ sp.meta }}
+          }
+        </p>
+      } @else {
+        <p class="rounded-md bg-alerta/10 px-3 py-2 text-sm text-neutro-700">
+          No hay un sprint en curso, por eso el tablero no muestra tarjetas. Inicie uno desde la pestaña Backlog.
+        </p>
+      }
+    }
   }
 
   @if (cargando()) {

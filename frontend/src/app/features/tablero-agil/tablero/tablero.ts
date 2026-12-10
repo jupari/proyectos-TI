@@ -16,12 +16,14 @@ import { Input } from '../../../shared/ui/input/input';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { Textarea } from '../../../shared/ui/textarea/textarea';
+import { hoyIso } from '../../proyectos/detalle/linea-tiempo/linea-tiempo.utils';
 import { ColumnaTarjetas, ConfiguracionTablero, Tarjeta } from '../data/tablero-agil.model';
 import { TableroAgilService } from '../data/tablero-agil.service';
 import { NuevaActividad } from '../nueva-actividad/nueva-actividad';
 import { PanelTarea } from '../panel-tarea/panel-tarea';
 import { RegistrarTiempo } from '../registrar-tiempo/registrar-tiempo';
 import {
+  diasRestantes,
   excedeEstimacion,
   formatearDuracion,
   iniciales,
@@ -67,6 +69,7 @@ export class TableroAgil {
   /** Si es verdadero el tablero abre mostrando solo las tareas del usuario. */
   readonly soloMiasInicial = input(false);
 
+  protected readonly hoy = hoyIso();
   protected readonly cargando = signal(true);
   protected readonly error = signal(false);
   protected readonly columnas = signal<ColumnaTarjetas[]>([]);
@@ -164,6 +167,10 @@ export class TableroAgil {
     effect(() => {
       this.cargar(this.proyectoId(), this.soloMias());
     });
+  }
+
+  protected diasDelSprint(): number | null {
+    return diasRestantes(this.config()?.sprint_activo?.fecha_fin ?? null, this.hoy);
   }
 
   protected recargar(): void {

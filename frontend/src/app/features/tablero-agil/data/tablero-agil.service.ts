@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { RespuestaPaginada } from '../../../core/models';
 import { TareaDetalle, TareaEscritura } from '../../tareas/data/tareas.model';
 import {
+  Backlog,
   ComentarioTarea,
   ConfiguracionTablero,
   FiltrosTablero,
@@ -13,6 +14,9 @@ import {
   MoverTarjetaCuerpo,
   RegistroTrabajo,
   RegistroTrabajoCuerpo,
+  ResultadoCierre,
+  Sprint,
+  SprintEntrada,
   Tarjeta,
   TableroTarjetas,
 } from './tablero-agil.model';
@@ -50,6 +54,51 @@ export class TableroAgilService {
 
   registrarTiempo(cuerpo: RegistroTrabajoCuerpo): Observable<RegistroTrabajo> {
     return this.http.post<RegistroTrabajo>(`${this.base}/registros-trabajo/`, cuerpo);
+  }
+
+  // --- Scrum: backlog y sprints (fase 7) ---
+
+  backlog(proyecto: string): Observable<Backlog> {
+    return this.http.get<Backlog>(`${this.base}/proyectos/${proyecto}/backlog/`);
+  }
+
+  cambiarTipoTablero(proyecto: string, tipo: 'SCRUM' | 'KANBAN'): Observable<ConfiguracionTablero> {
+    return this.http.put<ConfiguracionTablero>(`${this.base}/proyectos/${proyecto}/tablero/`, { tipo });
+  }
+
+  crearSprint(proyecto: string, cuerpo: SprintEntrada): Observable<Sprint> {
+    return this.http.post<Sprint>(`${this.base}/proyectos/${proyecto}/sprints/`, cuerpo);
+  }
+
+  editarSprint(id: string, cuerpo: Partial<SprintEntrada>): Observable<Sprint> {
+    return this.http.patch<Sprint>(`${this.base}/sprints/${id}/`, cuerpo);
+  }
+
+  eliminarSprint(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/sprints/${id}/`);
+  }
+
+  iniciarSprint(id: string): Observable<Sprint> {
+    return this.http.post<Sprint>(`${this.base}/sprints/${id}/iniciar/`, {});
+  }
+
+  /** `destino`: sprint al que pasa lo no terminado; `null` lo devuelve al backlog. */
+  cerrarSprint(id: string, destino: string | null): Observable<ResultadoCierre> {
+    return this.http.post<ResultadoCierre>(`${this.base}/sprints/${id}/cerrar/`, { destino });
+  }
+
+  /** Pasa tareas a un sprint, o al backlog si `sprint` es `null`. */
+  asignarASprint(proyecto: string, tareas: string[], sprint: string | null): Observable<{ asignadas: number }> {
+    return this.http.post<{ asignadas: number }>(`${this.base}/proyectos/${proyecto}/sprints/asignar/`, {
+      tareas,
+      sprint,
+    });
+  }
+
+  reordenar(proyecto: string, tareas: string[]): Observable<{ ordenadas: number }> {
+    return this.http.post<{ ordenadas: number }>(`${this.base}/proyectos/${proyecto}/backlog/reordenar/`, {
+      tareas,
+    });
   }
 
   comentarios(tarea: string): Observable<ComentarioTarea[]> {

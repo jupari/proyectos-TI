@@ -1,0 +1,236 @@
+<section class="flex flex-col gap-4" aria-label="Backlog y sprints">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-neutro-600">
+      Planifique el trabajo: arrastre las tareas al sprint o devuélvalas al backlog.
+    </p>
+    <div class="flex items-center gap-2">
+      <app-boton variante="secundario" tamano="sm" (clic)="recargar()">Actualizar</app-boton>
+      @if (puedeGestionar()) {
+        <app-boton (clic)="abrirCrear()">+ Crear sprint</app-boton>
+      }
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <p class="py-10 text-center text-sm text-neutro-500" role="status">Cargando el backlog…</p>
+  } @else if (error()) {
+    <div class="rounded-panel border border-peligro/30 bg-peligro/5 p-4 text-sm text-peligro" role="alert">
+      No se pudo cargar el backlog.
+      <button type="button" class="ml-2 font-semibold underline" (click)="recargar()">Reintentar</button>
+    </div>
+  } @else {
+    @for (s of sprints(); track s.id) {
+      <article class="rounded-panel border border-neutro-200 bg-surface shadow-tarjeta">
+        <header class="flex flex-wrap items-start justify-between gap-3 border-b border-neutro-100 p-4">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-bold text-neutro-900">{{ s.nombre }}</h3>
+              <app-badge [valor]="s.estado === 'ACTIVO' ? 'EN_PROGRESO' : 'PENDIENTE'" [etiqueta]="s.estado === 'ACTIVO' ? 'En curso' : 'Por iniciar'" />
+              @if (s.origen === 'JIRA') {
+                <span class="rounded-full bg-neutro-100 px-2 py-0.5 text-xs text-neutro-600" title="Se gestiona en Jira">Jira</span>
+              }
+            </div>
+            <p class="mt-0.5 text-xs text-neutro-500">
+              @if (s.fecha_inicio || s.fecha_fin) {
+                {{ s.fecha_inicio ? (s.fecha_inicio | fechaCorta) : '—' }} → {{ s.fecha_fin ? (s.fecha_fin | fechaCorta) : '—' }}
+                @if (restantes(s) !== null) {
+                  · quedan {{ restantes(s) }} día(s)
+                }
+              } @else {
+                Sin fechas todavía
+              }
+              · {{ s.total }} tarea(s) · {{ horas(s.horas_estimadas) }} estimadas
+              @if (s.horas_comprometidas) {
+                · {{ horas(s.horas_comprometidas) }} comprometidas
+              }
+            </p>
+            @if (s.meta) {
+              <p class="mt-1 text-sm text-neutro-700">🎯 {{ s.meta }}</p>
+            }
+            @if (s.estado === 'ACTIVO' && s.total > 0) {
+              <div class="mt-2 flex items-center gap-2">
+                <div class="h-1.5 w-40 overflow-hidden rounded-full bg-neutro-100" role="progressbar"
+                  [attr.aria-valuenow]="porcentaje(s)" aria-valuemin="0" aria-valuemax="100"
+                  aria-label="Tareas completadas del sprint">
+                  <div class="h-full rounded-full bg-exito" [style.width.%]="porcentaje(s)"></div>
+                </div>
+                <span class="text-xs text-neutro-600">{{ s.completadas }} de {{ s.total }} completadas</span>
+              </div>
+            }
+          </div>
+          @if (puedeGestionar() && s.editable) {
+            <div class="flex flex-wrap gap-2">
+              @if (s.estado === 'FUTURO') {
+                <app-boton tamano="sm" [disabled]="guardando() || hayActivo()" (clic)="iniciar(s)">Iniciar sprint</app-boton>
+                <app-boton variante="secundario" tamano="sm" (clic)="abrirEditar(s)">Editar</app-boton>
+                <app-boton variante="peligro" tamano="sm" (clic)="eliminar(s)">Eliminar</app-boton>
+              } @else {
+                <app-boton tamano="sm" (clic)="abrirCierre(s)">Completar sprint</app-boton>
+                <app-boton variante="secundario" tamano="sm" (clic)="abrirEditar(s)">Editar</app-boton>
+              }
+            </div>
+          }
+        </header>
+        @if (s.estado === 'FUTURO' && hayActivo() && puedeGestionar() && s.editable) {
+          <p class="border-b border-neutro-100 bg-neutro-50 px-4 py-1.5 text-xs text-neutro-500">
+            Hay un sprint en curso: ciérrelo para poder iniciar este.
+          </p>
+        }
+        <ng-container
+          [ngTemplateOutlet]="lista"
+          [ngTemplateOutletContext]="{ clave: s.id, sprint: s, tareas: s.tareas, acepta: puedeGestionar() && s.editable, vacio: 'Arrastre tareas aquí para planificarlas en este sprint.' }"
+        />
+      </article>
+    } @empty {
+      <p class="rounded-panel border border-dashed border-neutro-300 p-4 text-center text-sm text-neutro-500">
+        No hay sprints sin cerrar.
+        @if (puedeGestionar()) {
+          Cree uno para empezar a planificar.
+        }
+      </p>
+    }
+
+    <article class="rounded-panel border border-neutro-200 bg-surface shadow-tarjeta">
+      <header class="flex flex-wrap items-center justify-between gap-2 border-b border-neutro-100 p-4">
+        <h3 class="text-base font-bold text-neutro-900">Backlog <span class="font-normal text-neutro-500">({{ backlog().length }})</span></h3>
+        @if (terminadasSinSprint() > 0) {
+          <span class="text-xs text-neutro-500">{{ terminadasSinSprint() }} terminada(s) sin sprint no se muestran</span>
+        }
+      </header>
+      <ng-container
+        [ngTemplateOutlet]="lista"
+        [ngTemplateOutletContext]="{ clave: BACKLOG, sprint: null, tareas: backlog(), acepta: puedeGestionar(), vacio: 'El backlog está vacío: todo el trabajo está planificado.' }"
+      />
+    </article>
+  }
+</section>
+
+<ng-template #lista let-clave="clave" let-sprint="sprint" let-tareas="tareas" let-acepta="acepta" let-vacio="vacio">
+  <ul
+    class="flex min-h-14 flex-col divide-y divide-neutro-100 transition"
+    [class.bg-primario-50]="destino() === clave"
+    (dragover)="sobreLista($event, clave, acepta)"
+    (drop)="soltarEn($event, clave, acepta)"
+    role="list"
+  >
+    @for (t of tareas; track t.id; let i = $index) {
+      <li
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
+        [class.opacity-50]="arrastrada()?.id === t.id"
+        [class.cursor-grab]="puedeArrastrar(t, sprint)"
+        [attr.draggable]="puedeArrastrar(t, sprint)"
+        (dragstart)="iniciarArrastre($event, t)"
+        (dragend)="terminarArrastre()"
+        (dragover)="sobreLista($event, clave, acepta)"
+        (drop)="soltarEn($event, clave, acepta, i)"
+      >
+        <span class="w-24 shrink-0 text-xs font-semibold text-neutro-500">{{ t.codigo }}</span>
+        <button
+          type="button"
+          class="min-w-0 flex-1 truncate text-left font-medium text-neutro-900 hover:text-primario-700 hover:underline"
+          [attr.title]="t.nombre"
+          (click)="tareaPanel.set(t.id)"
+        >
+          {{ t.nombre }}
+        </button>
+        <span class="text-xs text-neutro-500">{{ etiquetaTipo(t.tipo) }}</span>
+        <span class="rounded-full bg-neutro-100 px-2 py-0.5 text-xs text-neutro-600">{{ etiquetaPrioridad(t.prioridad) }}</span>
+        @if (t.vencida) {
+          <span class="rounded-full bg-peligro/10 px-2 py-0.5 text-xs font-semibold text-peligro">Vencida</span>
+        }
+        @if (t.epica_clave) {
+          <span class="rounded-full bg-primario-50 px-2 py-0.5 text-xs text-primario-700" [attr.title]="t.epica_nombre">{{ t.epica_clave }}</span>
+        }
+        @if (t.bloqueada_por_jira) {
+          <span class="rounded-full bg-neutro-100 px-2 py-0.5 text-xs text-neutro-600" title="Su sprint se cambia en Jira">Jira</span>
+        }
+        <span
+          class="grid size-6 shrink-0 place-items-center rounded-full bg-primario-100 text-[10px] font-bold text-primario-700"
+          [attr.title]="t.responsable_nombre ?? 'Sin responsable'"
+          >{{ iniciales(t.responsable_nombre) }}</span
+        >
+        <span class="w-16 shrink-0 text-right text-xs text-neutro-600">{{ horas(t.horas_estimadas) }}</span>
+        <app-badge [valor]="t.estado" [etiqueta]="etiquetaEstado(t.estado)" />
+        @if (puedeArrastrar(t, sprint)) {
+          <select
+            class="w-28 rounded-md border border-neutro-200 bg-surface px-1 py-1 text-xs text-neutro-700"
+            [attr.aria-label]="'Mover ' + t.codigo + ' a otra lista'"
+            (change)="moverA(t, $any($event.target).value); $any($event.target).value = ''"
+          >
+            <option value="">Mover a…</option>
+            @for (opcion of opcionesMover(sprint ? sprint.id : null); track opcion.valor) {
+              <option [value]="opcion.valor">{{ opcion.etiqueta }}</option>
+            }
+          </select>
+        }
+      </li>
+    } @empty {
+      <li class="px-4 py-5 text-center text-xs text-neutro-400">{{ vacio }}</li>
+    }
+  </ul>
+</ng-template>
+
+<app-modal
+  [abierto]="formAbierto()"
+  [titulo]="editandoId() ? 'Editar sprint' : 'Crear sprint'"
+  (cerrar)="formAbierto.set(false)"
+>
+  <div class="flex flex-col gap-3">
+    <app-input etiqueta="Nombre *" [error]="errorNombre()" [ngModel]="nombre()" (ngModelChange)="nombre.set($event)" name="nombreSprint" />
+    <div class="grid grid-cols-2 gap-3">
+      <app-datepicker etiqueta="Inicio" [ngModel]="inicio()" (ngModelChange)="inicio.set($event)" name="inicioSprint" />
+      <app-datepicker etiqueta="Fin" [minimo]="inicio()" [ngModel]="fin()" (ngModelChange)="fin.set($event)" name="finSprint" />
+    </div>
+    <p class="-mt-1 text-xs text-neutro-500">
+      Si deja las fechas vacías, al iniciar el sprint empieza hoy y dura lo que indica el tablero.
+    </p>
+    <app-textarea etiqueta="Meta del sprint" [filas]="2" [ngModel]="meta()" (ngModelChange)="meta.set($event)" name="metaSprint" />
+    @if (errorForm()) {
+      <p class="rounded-md bg-peligro/10 px-3 py-2 text-sm text-peligro" role="alert">{{ errorForm() }}</p>
+    }
+  </div>
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="formAbierto.set(false)">Cancelar</app-boton>
+    <app-boton [cargando]="guardando()" (clic)="guardarSprint()">{{ editandoId() ? 'Guardar' : 'Crear' }}</app-boton>
+  </div>
+</app-modal>
+
+<app-modal [abierto]="sprintACerrar() !== null" titulo="Completar sprint" (cerrar)="sprintACerrar.set(null)">
+  @if (sprintACerrar(); as s) {
+    <p class="mb-3 text-sm text-neutro-700">
+      «{{ s.nombre }}»: <span class="font-semibold">{{ s.completadas }}</span> de {{ s.total }} tarea(s) completadas.
+      @if (pendientesAlCerrar() > 0) {
+        Quedan <span class="font-semibold">{{ pendientesAlCerrar() }}</span> sin terminar.
+      }
+    </p>
+    @if (pendientesAlCerrar() > 0) {
+      <app-select
+        etiqueta="¿Qué pasa con lo que no se terminó?"
+        [opciones]="opcionesDestinoCierre()"
+        [ngModel]="destinoCierre()"
+        (ngModelChange)="destinoCierre.set($event)"
+        name="destinoCierre"
+      />
+    } @else {
+      <p class="text-sm text-neutro-600">Todo el trabajo del sprint está terminado.</p>
+    }
+  }
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="sprintACerrar.set(null)">Cancelar</app-boton>
+    <app-boton [cargando]="guardando()" (clic)="confirmarCierre()">Completar sprint</app-boton>
+  </div>
+</app-modal>
+
+<app-panel-tarea
+  [tareaId]="tareaPanel()"
+  [refrescar]="refrescoPanel()"
+  (cerrar)="tareaPanel.set(null)"
+  (registrarTiempo)="registrarDesdePanel($event)"
+/>
+
+<app-registrar-tiempo
+  [tarjeta]="tarjetaTiempo()"
+  [horasPorJornada]="horasPorJornada()"
+  (cerrar)="tarjetaTiempo.set(null)"
+  (registrado)="tiempoRegistrado()"
+/>

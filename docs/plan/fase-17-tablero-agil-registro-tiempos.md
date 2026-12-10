@@ -289,6 +289,17 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
   - **Panel lateral** (`app-panel-tarea`, en el tablero al pulsar el nombre de la tarjeta): datos,
     descripción, subtareas, «Registrar tiempo», comentarios (publicar, editar, eliminar) y actividad.
   - `horas_restantes` ahora se devuelve en el listado y el detalle de tareas.
+- **Fase 7 (hecha):**
+  - **API** (`apps/tareas/sprints.py`): `GET proyectos/{id}/backlog/`, `PUT .../backlog/reordenar/`,
+    `GET/POST proyectos/{id}/sprints/`, `POST .../sprints/asignar/`, `PATCH/DELETE sprints/{id}/`,
+    `POST sprints/{id}/iniciar/` y `POST sprints/{id}/cerrar/`. Solo ADMIN, PMO o el líder del
+    proyecto gestionan sprints; los sprints solo se crean si el tablero es Scrum.
+  - **Reglas:** solo un sprint activo por proyecto; iniciar exige al menos una tarea y guarda las
+    horas comprometidas; al cerrar, lo no terminado vuelve al backlog o pasa a un sprint futuro;
+    solo se elimina un sprint futuro. Las tareas y sprints de Jira no se tocan aquí.
+  - **Pantalla** (`app-backlog-tablero`): pestañas «Tablero | Backlog» en un proyecto Scrum, sprints
+    y backlog con arrastrar y soltar o «Mover a…», crear, editar, iniciar y completar sprints, y
+    botón para cambiar el proyecto entre Scrum y Kanban. El tablero muestra el sprint activo.
 
 ## Decisiones tomadas
 

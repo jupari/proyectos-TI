@@ -1,10 +1,12 @@
 import { Tarjeta } from './data/tablero-agil.model';
 import {
+  diasRestantes,
   excedeEstimacion,
   formatearDuracion,
   iniciales,
   mensajeDeError,
   moverEnColumnas,
+  moverEntreListas,
   parsearDuracion,
   porcentajeHoras,
 } from './tablero-agil.utils';
@@ -107,5 +109,44 @@ describe('mensajeDeError', () => {
     expect(mensajeDeError({ error: 'Texto' }, 'x')).toBe('Texto');
     expect(mensajeDeError({}, 'x')).toBe('x');
     expect(mensajeDeError(null, 'x')).toBe('x');
+  });
+});
+
+describe('moverEntreListas', () => {
+  const listas = () => [
+    { id: 's1', tareas: [tarjeta('a'), tarjeta('b')] },
+    { id: 's2', tareas: [tarjeta('c')] },
+    { id: null, tareas: [tarjeta('d')] },
+  ];
+  const ids = (ls: { tareas: { id: string }[] }[], i: number) => ls[i].tareas.map((t) => t.id);
+
+  it('pasa la tarjeta de un sprint al backlog y a otra posición', () => {
+    const r = moverEntreListas(listas(), 'a', null, 0);
+    expect(ids(r, 0)).toEqual(['b']);
+    expect(ids(r, 2)).toEqual(['a', 'd']);
+  });
+
+  it('sin posición va al final', () => {
+    expect(ids(moverEntreListas(listas(), 'a', 's2'), 1)).toEqual(['c', 'a']);
+  });
+
+  it('reordena dentro de la misma lista', () => {
+    expect(ids(moverEntreListas(listas(), 'a', 's1', 1), 0)).toEqual(['b', 'a']);
+  });
+
+  it('no altera el original y tolera tarjetas inexistentes', () => {
+    const original = listas();
+    moverEntreListas(original, 'a', null);
+    expect(ids(original, 0)).toEqual(['a', 'b']);
+    expect(moverEntreListas(original, 'x', null)).toBe(original);
+  });
+});
+
+describe('diasRestantes', () => {
+  it('cuenta los días hasta el fin y no baja de cero', () => {
+    expect(diasRestantes('2026-03-10', '2026-03-04')).toBe(6);
+    expect(diasRestantes('2026-03-04', '2026-03-04')).toBe(0);
+    expect(diasRestantes('2026-03-01', '2026-03-04')).toBe(0);
+    expect(diasRestantes(null, '2026-03-04')).toBeNull();
   });
 });

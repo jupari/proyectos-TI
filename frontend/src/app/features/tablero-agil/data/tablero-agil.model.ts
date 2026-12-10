@@ -136,3 +136,48 @@ export interface ItemActividad {
   a?: string | null;
   cambios?: { campo: string; antes: string | null; despues: string | null }[];
 }
+
+export type EstadoSprint = 'FUTURO' | 'ACTIVO' | 'CERRADO';
+
+export interface Sprint {
+  id: string;
+  nombre: string;
+  estado: EstadoSprint;
+  origen: 'APLICACION' | 'JIRA';
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  fecha_cierre: string | null;
+  meta: string;
+  horas_comprometidas: string | null;
+  /** Se puede modificar: lo creó la aplicación y no está cerrado. */
+  editable: boolean;
+}
+
+export interface SprintBacklog extends Sprint {
+  total: number;
+  completadas: number;
+  horas_estimadas: string;
+  horas_ejecutadas: string;
+  tareas: Tarjeta[];
+}
+
+export interface Backlog {
+  tablero: ConfiguracionTablero;
+  sprints: SprintBacklog[];
+  backlog: Tarjeta[];
+  terminadas_sin_sprint: number;
+}
+
+export interface SprintEntrada {
+  nombre: string;
+  fecha_inicio?: string | null;
+  fecha_fin?: string | null;
+  meta?: string;
+}
+
+export interface ResultadoCierre {
+  sprint: Sprint;
+  completadas: number;
+  movidas: number;
+  destino: Sprint | null;
+}

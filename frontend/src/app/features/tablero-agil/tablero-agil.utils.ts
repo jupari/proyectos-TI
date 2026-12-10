@@ -105,3 +105,48 @@ export function formatoFechaHora(iso: string): string {
   if (Number.isNaN(fecha.getTime())) return '';
   return fecha.toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
+
+/** Una lista de tarjetas del backlog: un sprint (`id`) o el propio backlog (`id = null`). */
+export interface ListaBacklog {
+  id: string | null;
+  tareas: Tarjeta[];
+}
+
+/** Mueve la tarjeta `tareaId` a la lista `destino` en la posición `posicion` (al final si es
+ * `null`), en una copia. Si la tarjeta no está en ninguna lista devuelve las mismas listas. */
+export function moverEntreListas(
+  listas: ListaBacklog[],
+  tareaId: string,
+  destino: string | null,
+  posicion: number | null = null,
+): ListaBacklog[] {
+  let movida: Tarjeta | undefined;
+  const sin = listas.map((l) => ({
+    ...l,
+    tareas: l.tareas.filter((t) => {
+      if (t.id === tareaId) {
+        movida = t;
+        return false;
+      }
+      return true;
+    }),
+  }));
+  if (!movida) return listas;
+  const tarjeta = movida;
+  return sin.map((l) => {
+    if (l.id !== destino) return l;
+    const tareas = [...l.tareas];
+    const indice = posicion === null ? tareas.length : Math.max(0, Math.min(posicion, tareas.length));
+    tareas.splice(indice, 0, tarjeta);
+    return { ...l, tareas };
+  });
+}
+
+/** Días que le quedan al sprint hasta `fin` (0 si ya pasó); `null` sin fecha. */
+export function diasRestantes(fin: string | null, hoy: string): number | null {
+  if (!fin) return null;
+  const [a, m, d] = fin.split('-').map(Number);
+  const [ha, hm, hd] = hoy.split('-').map(Number);
+  const dias = Math.round((new Date(a, m - 1, d).getTime() - new Date(ha, hm - 1, hd).getTime()) / 86_400_000);
+  return Math.max(0, dias);
+}
