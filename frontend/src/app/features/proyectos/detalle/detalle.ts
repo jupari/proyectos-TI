@@ -728,7 +728,48 @@ export class DetalleProyecto {
     return nodos.flatMap((n) => [n, ...this.aplanarArbol(n.subtareas)]);
   }
 
-  protected estaExpandidoFn = (id: string): boolean => this.nodosExpandidos().has(id);
+  protected readonly busquedaTareas = signal('');
+  protected readonly paginaTareas = signal(1);
+  protected readonly tareasPorPagina = 10;
+
+  /** Raíces que coinciden con la búsqueda (por código, nombre o responsable). Si una subtarea
+   * coincide, su rama se conserva y las hermanas que no coinciden se podan. */
+  protected readonly tareasFiltradas = computed<NodoArbolTarea[]>(() => {
+    const q = normalizarBusqueda(this.busquedaTareas());
+    const arbol = this.arbolTareas();
+    if (!q) return arbol;
+    const podar = (n: NodoArbolTarea): NodoArbolTarea | null => {
+      const propio = normalizarBusqueda(`${n.codigo} ${n.nombre} ${n.responsable_nombre ?? ''}`).includes(q);
+      if (propio) return n;
+      const hijas = n.subtareas.map(podar).filter((h): h is NodoArbolTarea => h !== null);
+      return hijas.length > 0 ? { ...n, subtareas: hijas } : null;
+    };
+    return arbol.map(podar).filter((n): n is NodoArbolTarea => n !== null);
+  });
+  protected readonly totalPaginasTareas = computed(() =>
+    Math.max(1, Math.ceil(this.tareasFiltradas().length / this.tareasPorPagina)),
+  );
+  protected readonly tareasPagina = computed(() => {
+    const pagina = Math.min(this.paginaTareas(), this.totalPaginasTareas());
+    const desde = (pagina - 1) * this.tareasPorPagina;
+    return this.tareasFiltradas().slice(desde, desde + this.tareasPorPagina);
+  });
+  protected readonly paginaTareasEfectiva = computed(() =>
+    Math.min(this.paginaTareas(), this.totalPaginasTareas()),
+  );
+
+  protected buscarTareas(texto: string): void {
+    this.busquedaTareas.set(texto);
+    this.paginaTareas.set(1);
+  }
+
+  protected irAPaginaTareas(pagina: number): void {
+    this.paginaTareas.set(Math.min(Math.max(1, pagina), this.totalPaginasTareas()));
+  }
+
+  /** Con una búsqueda activa se despliega todo, para ver dónde coincidió cada subtarea. */
+  protected estaExpandidoFn = (id: string): boolean =>
+    this.busquedaTareas().trim() !== '' || this.nodosExpandidos().has(id);
 
   protected alAlternarNodo = (id: string): void => {
     const copia = new Set(this.nodosExpandidos());
@@ -1371,6 +1412,31 @@ export class DetalleProyecto {
     });
   }
 
+  /** SPI/CPI en lenguaje claro: una razón de 1,00 es «en plan»; por debajo hay atraso o
+   * sobrecosto. Se muestra con dos decimales y una frase, no el cociente crudo. */
+  protected indicador(valor: number | null | undefined, tipo: 'cronograma' | 'costo'): {
+    numero: string;
+    texto: string;
+    clase: string;
+  } {
+    if (valor === null || valor === undefined) {
+      return { numero: '—', texto: 'Sin datos todavía', clase: 'text-neutro-500' };
+    }
+    const numero = valor.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (valor >= 1) {
+      return {
+        numero,
+        texto: tipo === 'cronograma' ? 'Al día o adelantado' : 'Dentro del presupuesto',
+        clase: 'text-exito',
+      };
+    }
+    return {
+      numero,
+      texto: tipo === 'cronograma' ? 'Con atraso' : 'Gastando más de lo previsto',
+      clase: valor >= 0.9 ? 'text-alerta' : 'text-peligro',
+    };
+  }
+
   protected esValorSemaforo(valor: string): ValorSemaforo {
     return valor as ValorSemaforo;
   }
@@ -1458,4 +1524,13 @@ export class DetalleProyecto {
       },
     });
   }
+}
+
+/** Minúsculas y sin tildes, para que «gestion» encuentre «Gestión». */
+function normalizarBusqueda(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }

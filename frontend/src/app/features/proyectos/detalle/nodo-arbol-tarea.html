@@ -20,12 +20,19 @@
   <button type="button" class="flex-1 truncate text-left hover:text-primario-700 hover:underline" (click)="alEditar()(nodo().id)">
     {{ nodo().nombre }}
   </button>
-  <app-badge [valor]="nodo().estado" class="shrink-0" />
+  <span class="flex w-32 shrink-0 flex-col items-start gap-1">
+    <app-badge [valor]="nodo().estado" [etiqueta]="etiquetaEstado()" />
+    @if (vencida()) {
+      <app-badge valor="VENCIDO" etiqueta="Vencida" />
+    }
+  </span>
   <span class="w-28 shrink-0 text-right text-xs text-neutro-500">
     {{ nodo().horas_ejecutadas | horas }} / {{ nodo().horas_estimadas | horas }}
   </span>
   <app-progreso [valor]="numero(nodo().avance)" class="block w-20 shrink-0" />
-  <app-boton tamano="sm" variante="fantasma" (clic)="alCrearSubtarea()(nodo().id)">+ Subtarea</app-boton>
+  <span class="w-24 shrink-0 text-right">
+    <app-boton tamano="sm" variante="fantasma" (clic)="alCrearSubtarea()(nodo().id)">+ Subtarea</app-boton>
+  </span>
 </div>
 
 @if (estaExpandido()(nodo().id)) {
