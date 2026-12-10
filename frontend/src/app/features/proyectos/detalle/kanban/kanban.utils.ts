@@ -1,4 +1,4 @@
-import { FaseProyecto, Hito } from '../../../../core/models';
+import { EstadoTarea, FaseProyecto, Hito } from '../../../../core/models';
 import { TareaLista } from '../../../tareas/data/tareas.model';
 
 export interface ColumnaKanban {
@@ -57,4 +57,30 @@ export function construirColumnas(
     });
   }
   return columnas;
+}
+
+export const ESTADOS_KANBAN: readonly EstadoTarea[] = [
+  'PENDIENTE',
+  'EN_PROGRESO',
+  'EN_REVISION',
+  'BLOQUEADA',
+  'COMPLETADA',
+  'CANCELADA',
+];
+
+export interface ColumnaEstado {
+  estado: EstadoTarea;
+  tareas: TareaLista[];
+}
+
+/** Una columna por estado de tarea (en el orden del flujo de trabajo), con las
+ * tareas principales activas ordenadas por fecha de inicio. */
+export function construirColumnasPorEstado(tareas: readonly TareaLista[]): ColumnaEstado[] {
+  const principales = tareas
+    .filter((t) => t.activo && !t.tarea_padre)
+    .sort((a, b) => a.fecha_inicio_plan.localeCompare(b.fecha_inicio_plan) || a.orden - b.orden);
+  return ESTADOS_KANBAN.map((estado) => ({
+    estado,
+    tareas: principales.filter((t) => t.estado === estado),
+  }));
 }

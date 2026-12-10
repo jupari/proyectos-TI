@@ -1,7 +1,22 @@
 <section class="flex flex-col gap-4" aria-label="Kanban del proyecto">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-lg font-bold text-neutro-900">Kanban por fases</h2>
-    <p class="text-sm text-neutro-500">{{ columnas().length }} columna(s) · {{ totalTareas() }} tarea(s)</p>
+    <div class="flex flex-col">
+      <h2 class="text-lg font-bold text-neutro-900">Kanban {{ agrupacion() === 'fase' ? 'por fases' : 'por estado' }}</h2>
+      @if (agrupacion() === 'estado') {
+        <p class="text-xs text-neutro-500">Arrastra una tarjeta a otra columna para cambiar su estado.</p>
+      }
+    </div>
+    <div class="flex items-center gap-3">
+      <p class="text-sm text-neutro-500">{{ totalTareas() }} tarea(s)</p>
+      <div class="inline-flex rounded-input border border-neutro-200 bg-surface p-0.5" role="group" aria-label="Agrupar tarjetas por">
+        <button type="button" class="rounded-input px-3 py-1 text-sm font-semibold transition"
+          [class]="agrupacion() === 'fase' ? 'bg-primario-600 text-white' : 'text-neutro-600 hover:bg-neutro-50'"
+          [attr.aria-pressed]="agrupacion() === 'fase'" (click)="agrupacion.set('fase')">Por fase</button>
+        <button type="button" class="rounded-input px-3 py-1 text-sm font-semibold transition"
+          [class]="agrupacion() === 'estado' ? 'bg-primario-600 text-white' : 'text-neutro-600 hover:bg-neutro-50'"
+          [attr.aria-pressed]="agrupacion() === 'estado'" (click)="agrupacion.set('estado')">Por estado</button>
+      </div>
+    </div>
   </div>
 
   @if (cargando()) {
@@ -13,82 +28,141 @@
       Aún no hay fases ni tareas. Defínelas en las pestañas «Fases» y «Tareas» para ver el Kanban.
     </p>
   } @else {
-    <div class="flex items-start gap-4 overflow-x-auto pb-3">
-      @for (col of columnas(); track col.fase?.id ?? 'sin-fase') {
-        <div class="flex w-80 shrink-0 flex-col gap-3 rounded-panel border border-neutro-200 bg-neutro-50 p-3">
-          <!-- Encabezado de la fase -->
-          <div class="flex flex-col gap-1.5 px-1">
-            @if (col.fase; as fase) {
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-xs font-semibold uppercase tracking-wider text-primario-700">Fase {{ fase.orden }}</p>
-                  <h3 class="text-base font-bold text-neutro-900">{{ fase.nombre }}</h3>
+    @if (agrupacion() === 'fase') {
+      <div class="flex items-start gap-4 overflow-x-auto pb-3">
+        @for (col of columnas(); track col.fase?.id ?? 'sin-fase') {
+          <div class="flex w-80 shrink-0 flex-col gap-3 rounded-panel border border-neutro-200 bg-neutro-50 p-3">
+            <!-- Encabezado de la fase -->
+            <div class="flex flex-col gap-1.5 px-1">
+              @if (col.fase; as fase) {
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-primario-700">Fase {{ fase.orden }}</p>
+                    <h3 class="text-base font-bold text-neutro-900">{{ fase.nombre }}</h3>
+                  </div>
+                  <app-badge [valor]="fase.estado" [etiqueta]="etiquetaFase(fase.estado)" />
                 </div>
-                <app-badge [valor]="fase.estado" [etiqueta]="etiquetaFase(fase.estado)" />
-              </div>
-              <p class="text-xs text-neutro-600">
-                {{ fase.fecha_inicio_plan | fechaCorta }} — {{ fase.fecha_fin_plan | fechaCorta }}
+                <p class="text-xs text-neutro-600">
+                  {{ fase.fecha_inicio_plan | fechaCorta }} — {{ fase.fecha_fin_plan | fechaCorta }}
+                </p>
+              } @else {
+                <h3 class="text-base font-bold text-neutro-900">Sin fase</h3>
+                <p class="text-xs text-neutro-600">Tareas que aún no pertenecen a una fase.</p>
+              }
+              <p class="text-xs font-semibold text-neutro-500">
+                {{ col.completadas }} / {{ col.tareas.length }} tarea(s) completadas
               </p>
-            } @else {
-              <h3 class="text-base font-bold text-neutro-900">Sin fase</h3>
-              <p class="text-xs text-neutro-600">Tareas que aún no pertenecen a una fase.</p>
-            }
-            <p class="text-xs font-semibold text-neutro-500">
-              {{ col.completadas }} / {{ col.tareas.length }} tarea(s) completadas
-            </p>
-          </div>
-
-          <!-- Tarjetas de tareas -->
-          <ul class="flex flex-col gap-2.5">
-            @for (tarea of col.tareas; track tarea.id) {
-              <li>
-                <a [routerLink]="['/tareas', tarea.id]"
-                  class="flex flex-col gap-2 rounded-input border border-neutro-200 border-l-4 bg-surface p-3 shadow-tarjeta transition hover:shadow-md"
-                  [class]="claseBorde(tarea)">
-                  <div class="flex items-start justify-between gap-2">
-                    <span class="text-xs font-semibold text-neutro-500">{{ tarea.codigo }}</span>
-                    <app-badge [valor]="tarea.estado" [etiqueta]="etiquetaTarea(tarea.estado)" />
-                  </div>
-                  <p class="text-sm font-semibold text-neutro-900">{{ tarea.nombre }}</p>
-                  <p class="flex flex-wrap items-center gap-x-2 text-xs text-neutro-600">
-                    <span>{{ tarea.fecha_inicio_plan | fechaCorta }} → {{ tarea.fecha_fin_plan | fechaCorta }}</span>
-                    @if (atrasada(tarea)) {
-                      <span class="font-semibold text-peligro">
-                        Atrasada{{ tarea.dias_atraso ? ' ' + tarea.dias_atraso + ' d' : '' }}
-                      </span>
-                    }
-                  </p>
-                  <div class="flex items-center gap-2">
-                    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-neutro-100" role="progressbar"
-                      [attr.aria-valuenow]="avance(tarea)" aria-valuemin="0" aria-valuemax="100" aria-label="Avance de la tarea">
-                      <div class="h-full rounded-full" [class.bg-exito]="tarea.estado === 'COMPLETADA'"
-                        [class.bg-primario-500]="tarea.estado !== 'COMPLETADA'" [style.width.%]="avance(tarea)"></div>
-                    </div>
-                    <span class="w-9 text-right text-xs font-semibold text-neutro-600">{{ avance(tarea) }}%</span>
-                  </div>
-                  <div class="flex items-center justify-between gap-2 text-xs text-neutro-500">
-                    <span class="truncate">{{ tarea.responsable_nombre ?? 'Sin responsable' }}</span>
-                    <span>{{ etiquetaPrioridad(tarea.prioridad) }}</span>
-                  </div>
-                </a>
-              </li>
-            } @empty {
-              <li class="rounded-input border border-dashed border-neutro-300 px-3 py-4 text-center text-xs text-neutro-400">
-                Sin tareas en esta fase.
-              </li>
-            }
-          </ul>
-
-          <!-- Hitos que caen en las fechas de la fase -->
-          @for (hito of col.hitos; track hito.id) {
-            <div class="flex items-center gap-2 rounded-input border border-primario-200 bg-primario-50 px-3 py-2 text-xs text-primario-900">
-              <span class="h-2.5 w-2.5 shrink-0 rotate-45 border-2 border-primario-500 bg-surface" aria-hidden="true"></span>
-              <span class="min-w-0 flex-1 truncate font-semibold">Hito: {{ hito.nombre }}</span>
-              <span>{{ hito.fecha_plan | fechaCorta }}</span>
             </div>
-          }
-        </div>
-      }
-    </div>
+
+            <!-- Tarjetas de tareas -->
+            <ul class="flex flex-col gap-2.5">
+              @for (tarea of col.tareas; track tarea.id) {
+                <li>
+                  <ng-container [ngTemplateOutlet]="tarjeta" [ngTemplateOutletContext]="{ $implicit: tarea }" />
+                </li>
+              } @empty {
+                <li class="rounded-input border border-dashed border-neutro-300 px-3 py-4 text-center text-xs text-neutro-400">
+                  Sin tareas en esta fase.
+                </li>
+              }
+            </ul>
+
+            <!-- Hitos que caen en las fechas de la fase -->
+            @for (hito of col.hitos; track hito.id) {
+              <div class="flex items-center gap-2 rounded-input border border-primario-200 bg-primario-50 px-3 py-2 text-xs text-primario-900">
+                <span class="h-2.5 w-2.5 shrink-0 rotate-45 border-2 border-primario-500 bg-surface" aria-hidden="true"></span>
+                <span class="min-w-0 flex-1 truncate font-semibold">Hito: {{ hito.nombre }}</span>
+                <span>{{ hito.fecha_plan | fechaCorta }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="flex items-start gap-3 overflow-x-auto pb-3">
+        @for (col of columnasEstado(); track col.estado) {
+          <div class="flex w-72 shrink-0 flex-col gap-3 rounded-panel border border-t-4 border-neutro-200 bg-neutro-50 p-3 transition"
+            [class]="claseColumna(col.estado)" [class.ring-2]="estadoDestino() === col.estado && arrastrada()?.estado !== col.estado"
+            [class.ring-primario-400]="estadoDestino() === col.estado" [class.bg-primario-50]="estadoDestino() === col.estado && arrastrada()?.estado !== col.estado"
+            (dragover)="sobreColumna($event, col.estado)" (drop)="soltarEn($event, col.estado)"
+            role="list" [attr.aria-label]="'Columna ' + ETIQUETAS_TAREA[col.estado]">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-sm font-bold text-neutro-900">{{ ETIQUETAS_TAREA[col.estado] }}</h3>
+              <span class="rounded-full bg-neutro-200 px-2 py-0.5 text-xs font-semibold text-neutro-700">{{ col.tareas.length }}</span>
+            </div>
+            <ul class="flex min-h-16 flex-col gap-2.5">
+              @for (tarea of col.tareas; track tarea.id) {
+                <li class="cursor-grab active:cursor-grabbing">
+                  <ng-container [ngTemplateOutlet]="tarjeta" [ngTemplateOutletContext]="{ $implicit: tarea }" />
+                </li>
+              } @empty {
+                <li class="rounded-input border border-dashed border-neutro-300 px-3 py-4 text-center text-xs text-neutro-400">
+                  Suelta aquí una tarjeta.
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+    }
   }
 </section>
+
+  <ng-template #tarjeta let-tarea>
+    <a [routerLink]="['/tareas', tarea.id]"
+      [attr.draggable]="agrupacion() === 'estado'"
+      (dragstart)="iniciarArrastre($event, tarea)" (dragend)="terminarArrastre()"
+      class="flex flex-col gap-2 rounded-input border border-neutro-200 border-l-4 bg-surface p-3 shadow-tarjeta transition hover:shadow-md"
+      [class.opacity-50]="arrastrada()?.id === tarea.id || guardando() === tarea.id"
+      [class]="claseBorde(tarea)">
+      <div class="flex items-start justify-between gap-2">
+        <span class="text-xs font-semibold text-neutro-500">{{ tarea.codigo }}</span>
+        @if (agrupacion() === 'fase') {
+          <app-badge [valor]="tarea.estado" [etiqueta]="etiquetaTarea(tarea.estado)" />
+        } @else {
+          <span class="truncate rounded-full bg-neutro-100 px-2 py-0.5 text-xs font-medium text-neutro-600">{{ faseDe(tarea) }}</span>
+        }
+      </div>
+      <p class="text-sm font-semibold text-neutro-900">{{ tarea.nombre }}</p>
+      <p class="flex flex-wrap items-center gap-x-2 text-xs text-neutro-600">
+        <span>{{ tarea.fecha_inicio_plan | fechaCorta }} → {{ tarea.fecha_fin_plan | fechaCorta }}</span>
+        @if (atrasada(tarea)) {
+          <span class="font-semibold text-peligro">
+            Atrasada{{ tarea.dias_atraso ? ' ' + tarea.dias_atraso + ' d' : '' }}
+          </span>
+        }
+      </p>
+      <div class="flex items-center gap-2">
+        <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-neutro-100" role="progressbar"
+          [attr.aria-valuenow]="avance(tarea)" aria-valuemin="0" aria-valuemax="100" aria-label="Avance de la tarea">
+          <div class="h-full rounded-full" [class.bg-exito]="tarea.estado === 'COMPLETADA'"
+            [class.bg-primario-500]="tarea.estado !== 'COMPLETADA'" [style.width.%]="avance(tarea)"></div>
+        </div>
+        <span class="w-9 text-right text-xs font-semibold text-neutro-600">{{ avance(tarea) }}%</span>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-xs text-neutro-500">
+        <span class="truncate">{{ tarea.responsable_nombre ?? 'Sin responsable' }}</span>
+        <span>{{ etiquetaPrioridad(tarea.prioridad) }}</span>
+      </div>
+    </a>
+    @if (agrupacion() === 'estado') {
+      <label class="mt-1 flex items-center gap-2 px-1 text-xs text-neutro-500">
+        Mover a
+        <select class="min-w-0 flex-1 rounded-input border border-neutro-200 bg-surface px-1.5 py-1 text-xs text-neutro-700"
+          [disabled]="guardando() !== null" [attr.aria-label]="'Mover ' + tarea.codigo + ' a otro estado'"
+          (change)="alElegirMover(tarea, $any($event.target).value); $any($event.target).value = tarea.estado">
+          @for (e of ESTADOS; track e) {
+            <option [value]="e" [selected]="e === tarea.estado">{{ ETIQUETAS_TAREA[e] }}</option>
+          }
+        </select>
+      </label>
+    }
+  </ng-template>
+
+<app-modal [abierto]="tareaEnBloqueo() !== null" titulo="Bloquear tarea" (cerrar)="cancelarBloqueo()">
+  <app-textarea etiqueta="Motivo del bloqueo *" [ngModel]="notaBloqueo()" (ngModelChange)="notaBloqueo.set($event)" name="notaBloqueo" />
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="cancelarBloqueo()">Cancelar</app-boton>
+    <app-boton (clic)="confirmarBloqueo()">Confirmar</app-boton>
+  </div>
+</app-modal>

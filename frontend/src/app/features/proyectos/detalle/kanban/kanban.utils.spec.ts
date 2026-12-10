@@ -1,6 +1,6 @@
 import { FaseProyecto, Hito } from '../../../../core/models';
 import { TareaLista } from '../../../tareas/data/tareas.model';
-import { construirColumnas, tareaAtrasada } from './kanban.utils';
+import { construirColumnas, construirColumnasPorEstado, tareaAtrasada } from './kanban.utils';
 
 const fase = (id: string, orden: number, ini: string, fin: string): FaseProyecto =>
   ({ id, orden, nombre: `F${orden}`, fecha_inicio_plan: ini, fecha_fin_plan: fin, activo: true }) as FaseProyecto;
@@ -45,5 +45,18 @@ describe('kanban.utils', () => {
     expect(tareaAtrasada(tarea('x', { fecha_fin_plan: '2026-01-05' }), '2026-01-10')).toBe(true);
     expect(tareaAtrasada(tarea('x', { fecha_fin_plan: '2026-01-05', estado: 'COMPLETADA' }), '2026-01-10')).toBe(false);
     expect(tareaAtrasada(tarea('x', { fecha_fin_plan: '2026-01-20' }), '2026-01-10')).toBe(false);
+  });
+
+  it('agrupa por estado en el orden del flujo y omite subtareas', () => {
+    const cols = construirColumnasPorEstado([
+      tarea('t1', { estado: 'EN_PROGRESO' }),
+      tarea('t2', { estado: 'COMPLETADA' }),
+      tarea('t3', { estado: 'EN_PROGRESO', tarea_padre: 't1' }),
+      tarea('t4', { estado: 'PENDIENTE' }),
+    ]);
+    expect(cols.map((c) => c.estado)).toEqual([
+      'PENDIENTE', 'EN_PROGRESO', 'EN_REVISION', 'BLOQUEADA', 'COMPLETADA', 'CANCELADA',
+    ]);
+    expect(cols.map((c) => c.tareas.length)).toEqual([1, 1, 0, 0, 1, 0]);
   });
 });
