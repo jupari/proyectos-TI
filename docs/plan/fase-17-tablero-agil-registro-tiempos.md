@@ -255,6 +255,19 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
   activas) y la tarea padre aparece como contexto; las tareas de Jira no se mueven aquí. Nuevo
   campo `Tarea.orden_tablero` para el orden dentro de la columna.
 
+- **Fase 4 (hecha):** frontend en `features/tablero-agil`.
+  - `/mi-tablero`: entrada por defecto de quien solo tiene el rol RECURSO. Elige uno de sus
+    proyectos y abre su tablero con «solo mis tareas».
+  - `/proyectos/:id/tablero`: tablero del proyecto, con acceso desde el botón «Tablero de trabajo»
+    del detalle. Columnas configurables con contador y límite WIP, filtros rápidos (texto,
+    responsable, tipo, épica, solo mis tareas) y tarjetas con horas, vencida, épica y padre.
+  - Arrastrar y soltar nativo (como el Kanban de gestión), con «Mover a» para teclado y táctil,
+    actualización optimista y reversión si el servidor rechaza. Bloqueada pide el motivo.
+  - «+ Actividad» y «Registrar tiempo» (formato Jira: `2h 30m`, `1d` = jornada del tablero).
+  - La respuesta de tarjetas incluye `mi_recurso` para asignar la actividad al usuario.
+  - Se usa el arrastrar y soltar nativo y no `@angular/cdk`, para no agregar una dependencia; el
+    reordenamiento dentro de la columna sí está soportado.
+
 ## Decisiones tomadas
 
 1. **Días ya aprobados**: se puede registrar más tiempo; genera un consolidado adicional que se

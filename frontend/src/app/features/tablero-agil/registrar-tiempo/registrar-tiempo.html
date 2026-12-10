@@ -1,0 +1,61 @@
+<app-modal [abierto]="tarjeta() !== null" titulo="Registrar tiempo" (cerrar)="cerrar.emit()">
+  @if (tarjeta(); as t) {
+    <p class="mb-3 text-sm text-neutro-600">
+      <span class="font-mono text-xs text-neutro-500">{{ t.codigo }}</span> · {{ t.nombre }}
+    </p>
+  }
+
+  <div class="space-y-3">
+    <app-input
+      etiqueta="Tiempo dedicado *"
+      placeholder="2h 30m"
+      ayuda="Use h, m y d (1d = {{ horasPorJornada() }} h). Ejemplos: 45m, 2h 30m, 1d."
+      [error]="errorTiempo()"
+      [ngModel]="tiempo()"
+      (ngModelChange)="tiempo.set($event)"
+      name="tiempo"
+    />
+    @if (resumenTiempo()) {
+      <p class="-mt-1 text-xs text-neutro-500">{{ resumenTiempo() }}</p>
+    }
+
+    <app-datepicker
+      etiqueta="Fecha *"
+      [maximo]="hoy"
+      [ngModel]="fecha()"
+      (ngModelChange)="fecha.set($event)"
+      name="fecha"
+    />
+
+    <app-textarea
+      etiqueta="¿Qué hizo?"
+      [filas]="3"
+      [ngModel]="comentario()"
+      (ngModelChange)="comentario.set($event)"
+      name="comentario"
+    />
+
+    <app-input
+      etiqueta="Tiempo restante estimado (opcional)"
+      placeholder="4h"
+      ayuda="Cuánto falta para terminar la tarea. Se actualiza en la tarjeta."
+      [error]="errorRestante()"
+      [ngModel]="restante()"
+      (ngModelChange)="restante.set($event)"
+      name="restante"
+    />
+
+    @if (errorServidor()) {
+      <p class="rounded-md bg-peligro/10 px-3 py-2 text-sm text-peligro" role="alert">{{ errorServidor() }}</p>
+    }
+
+    <p class="text-xs text-neutro-500">
+      El tiempo queda en borrador y se envía a aprobación como el resto de las horas.
+    </p>
+  </div>
+
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="cerrar.emit()">Cancelar</app-boton>
+    <app-boton [cargando]="guardando()" (clic)="guardar()">Registrar</app-boton>
+  </div>
+</app-modal>

@@ -7,6 +7,7 @@ import { UsuarioActual } from '../models';
 import { AuthService } from '../auth/auth.service';
 import { autenticadoGuard } from './autenticado.guard';
 import { cambioClaveGuard } from './cambio-clave.guard';
+import { inicioGuard } from './inicio.guard';
 import { permisoGuard } from './permiso.guard';
 import { rolGuard } from './rol.guard';
 
@@ -111,6 +112,23 @@ describe('guards', () => {
         cambioClaveGuard({} as never, { url: '/auth/cambiar-clave' } as never),
       );
       expect(resultado).toBe(true);
+    });
+  });
+
+  describe('inicioGuard', () => {
+    const destino = () =>
+      (TestBed.runInInjectionContext(() => inicioGuard({} as never, {} as never)) as UrlTree).toString();
+
+    it('lleva al recurso a «Mi tablero»', () => {
+      auth.usuario.set({ ...USUARIO_BASE, roles: ['RECURSO'] });
+      expect(destino()).toBe('/mi-tablero');
+    });
+
+    it('lleva a quien gestiona al tablero de gestión, aunque también sea recurso', () => {
+      auth.usuario.set({ ...USUARIO_BASE, roles: ['LIDER'] });
+      expect(destino()).toBe('/tablero');
+      auth.usuario.set({ ...USUARIO_BASE, roles: ['RECURSO', 'PMO'] });
+      expect(destino()).toBe('/tablero');
     });
   });
 });

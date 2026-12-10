@@ -1,0 +1,106 @@
+import { EstadoTarea, Prioridad, TipoTarea } from '../../../core/models';
+
+export type TipoTablero = 'SCRUM' | 'KANBAN';
+
+export interface ColumnaConfig {
+  id: string;
+  nombre: string;
+  orden: number;
+  estado: EstadoTarea;
+  limite_wip: number | null;
+}
+
+export interface ResumenSprint {
+  id: string;
+  nombre: string;
+  estado: string;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  meta: string;
+}
+
+export interface ConfiguracionTablero {
+  id: string;
+  proyecto: string;
+  tipo: TipoTablero;
+  duracion_sprint_dias: number;
+  horas_por_jornada: string;
+  sincronizado_jira: boolean;
+  sprint_activo: ResumenSprint | null;
+  columnas: ColumnaConfig[];
+}
+
+export interface Tarjeta {
+  id: string;
+  codigo: string;
+  nombre: string;
+  tipo: TipoTarea;
+  prioridad: Prioridad;
+  estado: EstadoTarea;
+  responsable: string | null;
+  responsable_nombre: string | null;
+  fecha_fin_plan: string;
+  horas_estimadas: string;
+  horas_ejecutadas: string;
+  horas_restantes: string | null;
+  avance: string;
+  epica_clave: string;
+  epica_nombre: string;
+  sprint: string | null;
+  padre: { id: string; codigo: string; nombre: string } | null;
+  vencida: boolean;
+  clave_jira: string;
+  bloqueada_por_jira: boolean;
+  actualizado_en: string;
+}
+
+export interface ColumnaTarjetas extends ColumnaConfig {
+  total: number;
+  excede_wip: boolean;
+  tarjetas: Tarjeta[];
+}
+
+export interface TableroTarjetas {
+  tablero: ConfiguracionTablero;
+  sprint: string;
+  columnas: ColumnaTarjetas[];
+  sin_columna: Tarjeta[];
+  mi_recurso: { id: string; nombre: string } | null;
+}
+
+export interface FiltrosTablero {
+  responsable?: string | null;
+  epica?: string | null;
+  tipo?: string | null;
+  q?: string | null;
+  mis_tareas?: boolean;
+  sprint?: string | null;
+}
+
+export interface MoverTarjetaCuerpo {
+  columna: string;
+  posicion?: number | null;
+  actualizado_en?: string | null;
+  nota?: string | null;
+}
+
+export interface RegistroTrabajoCuerpo {
+  tarea: string;
+  fecha: string;
+  horas: number;
+  comentario?: string;
+  horas_restantes?: number | null;
+}
+
+export interface RegistroTrabajo {
+  id: string;
+  tarea: string;
+  tarea_codigo: string;
+  tarea_nombre: string;
+  fecha: string;
+  horas: string;
+  comentario: string;
+  estado_aprobacion: string;
+  editable: boolean;
+  advertencias?: string[];
+}

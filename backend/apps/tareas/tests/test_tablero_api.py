@@ -157,6 +157,15 @@ def test_tarjetas_agrupadas_por_columna_y_solo_hojas(esc, cliente):
     assert tarjeta["bloqueada_por_jira"] is False
 
 
+def test_tarjetas_informan_el_recurso_del_usuario(esc, cliente):
+    cliente.force_authenticate(user=esc["usuario"])
+    propio = cliente.get(_url(esc, "tarjetas/")).data["mi_recurso"]
+    assert propio == {"id": str(esc["recurso"].id), "nombre": esc["recurso"].nombre}
+
+    cliente.force_authenticate(user=esc["lider"])
+    assert cliente.get(_url(esc, "tarjetas/")).data["mi_recurso"] is None
+
+
 def test_tarjeta_vencida_y_columna_que_excede_el_wip(esc, cliente):
     ayer = datetime.date.today() - datetime.timedelta(days=1)
     TareaFactory(proyecto=esc["proyecto"], estado=EstadoTarea.EN_PROGRESO, fecha_fin_plan=ayer)

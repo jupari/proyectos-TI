@@ -36,16 +36,19 @@
           }
         </p>
       </div>
-      @if (puedeEditar()) {
-        <div class="flex gap-2">
+      <div class="flex gap-2">
+        <app-boton variante="secundario" [routerLink]="['/proyectos', proyecto()!.id, 'tablero']">
+          Tablero de trabajo
+        </app-boton>
+        @if (puedeEditar()) {
           <app-boton variante="secundario" [routerLink]="['/proyectos', proyecto()!.id, 'editar']">
             Editar
           </app-boton>
           @if (opcionesTransicion().length > 0) {
             <app-boton (clic)="abrirDialogoEstado()">Cambiar estado</app-boton>
           }
-        </div>
-      }
+        }
+      </div>
     </div>
 
     <app-tabs [pestanas]="pestanas" [activa]="pestanaActiva()" (cambio)="cambiarPestana($event)" />

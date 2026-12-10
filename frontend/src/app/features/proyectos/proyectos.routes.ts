@@ -23,6 +23,11 @@ export const proyectosRoutes: Routes = [
       import('../expediente/expediente-proyecto').then((m) => m.ExpedienteProyecto),
   },
   {
+    path: ':id/tablero',
+    loadComponent: () =>
+      import('../tablero-agil/paginas/proyecto-tablero').then((m) => m.ProyectoTablero),
+  },
+  {
     path: ':id',
     loadComponent: () => import('./detalle/detalle').then((m) => m.DetalleProyecto),
   },

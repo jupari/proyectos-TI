@@ -1,0 +1,111 @@
+import { Tarjeta } from './data/tablero-agil.model';
+import {
+  excedeEstimacion,
+  formatearDuracion,
+  iniciales,
+  mensajeDeError,
+  moverEnColumnas,
+  parsearDuracion,
+  porcentajeHoras,
+} from './tablero-agil.utils';
+
+const tarjeta = (id: string, extra: Partial<Tarjeta> = {}): Tarjeta =>
+  ({ id, estado: 'PENDIENTE', horas_estimadas: '10', horas_ejecutadas: '0', ...extra }) as Tarjeta;
+
+describe('parsearDuracion', () => {
+  it('entiende el formato de Jira', () => {
+    expect(parsearDuracion('2h 30m')).toBe(2.5);
+    expect(parsearDuracion('1d')).toBe(8);
+    expect(parsearDuracion('1d 4h')).toBe(12);
+    expect(parsearDuracion('90m')).toBe(1.5);
+    expect(parsearDuracion('1.5h')).toBe(1.5);
+  });
+
+  it('un número solo son horas, con coma o punto', () => {
+    expect(parsearDuracion('3')).toBe(3);
+    expect(parsearDuracion('1,5')).toBe(1.5);
+  });
+
+  it('usa la jornada del tablero para los días', () => {
+    expect(parsearDuracion('1d', 6)).toBe(6);
+  });
+
+  it('rechaza lo que no se entiende o no es positivo', () => {
+    expect(parsearDuracion('')).toBeNull();
+    expect(parsearDuracion('abc')).toBeNull();
+    expect(parsearDuracion('2x')).toBeNull();
+    expect(parsearDuracion('2h basura')).toBeNull();
+    expect(parsearDuracion('0')).toBeNull();
+    expect(parsearDuracion('0h')).toBeNull();
+  });
+});
+
+describe('formatearDuracion', () => {
+  it('escribe horas y minutos', () => {
+    expect(formatearDuracion(2.5)).toBe('2h 30m');
+    expect(formatearDuracion(3)).toBe('3h');
+    expect(formatearDuracion(0.25)).toBe('15m');
+    expect(formatearDuracion(0)).toBe('0h');
+  });
+});
+
+describe('tarjeta', () => {
+  it('calcula el porcentaje de horas y la superación de la estimación', () => {
+    expect(porcentajeHoras(tarjeta('a', { horas_ejecutadas: '5' }))).toBe(50);
+    expect(porcentajeHoras(tarjeta('a', { horas_ejecutadas: '20' }))).toBe(100);
+    expect(porcentajeHoras(tarjeta('a', { horas_estimadas: '0' }))).toBe(0);
+    expect(excedeEstimacion(tarjeta('a', { horas_ejecutadas: '12' }))).toBe(true);
+    expect(excedeEstimacion(tarjeta('a', { horas_ejecutadas: '10' }))).toBe(false);
+  });
+
+  it('saca las iniciales del responsable', () => {
+    expect(iniciales('Ana Pérez')).toBe('AP');
+    expect(iniciales('Ana María Gómez Ruiz')).toBe('AR');
+    expect(iniciales('Cher')).toBe('C');
+    expect(iniciales(null)).toBe('—');
+  });
+});
+
+describe('moverEnColumnas', () => {
+  const columnas = [
+    { id: 'c1', tarjetas: [tarjeta('t1'), tarjeta('t2')], total: 2 },
+    { id: 'c2', tarjetas: [], total: 0 },
+  ];
+
+  it('pasa la tarjeta a la columna destino con su nuevo estado', () => {
+    const resultado = moverEnColumnas(columnas, 't1', 'c2', 'EN_PROGRESO');
+    expect(resultado[0].tarjetas.map((t) => t.id)).toEqual(['t2']);
+    expect(resultado[0].total).toBe(1);
+    expect(resultado[1].tarjetas.map((t) => t.id)).toEqual(['t1']);
+    expect(resultado[1].tarjetas[0].estado).toBe('EN_PROGRESO');
+    expect(resultado[1].total).toBe(1);
+  });
+
+  it('inserta en la posición indicada', () => {
+    const con = [
+      { id: 'c1', tarjetas: [tarjeta('t1')], total: 1 },
+      { id: 'c2', tarjetas: [tarjeta('a'), tarjeta('b')], total: 2 },
+    ];
+    const resultado = moverEnColumnas(con, 't1', 'c2', 'EN_PROGRESO', 1);
+    expect(resultado[1].tarjetas.map((t) => t.id)).toEqual(['a', 't1', 'b']);
+  });
+
+  it('no altera el original', () => {
+    moverEnColumnas(columnas, 't1', 'c2', 'EN_PROGRESO');
+    expect(columnas[0].tarjetas).toHaveLength(2);
+  });
+
+  it('si la tarjeta no existe, devuelve lo mismo', () => {
+    expect(moverEnColumnas(columnas, 'x', 'c2', 'EN_PROGRESO')).toBe(columnas);
+  });
+});
+
+describe('mensajeDeError', () => {
+  it('toma detail, el primer error de un campo o el mensaje por defecto', () => {
+    expect(mensajeDeError({ error: { detail: 'No permitido' } }, 'x')).toBe('No permitido');
+    expect(mensajeDeError({ error: { horas: ['Debe ser positivo'] } }, 'x')).toBe('Debe ser positivo');
+    expect(mensajeDeError({ error: 'Texto' }, 'x')).toBe('Texto');
+    expect(mensajeDeError({}, 'x')).toBe('x');
+    expect(mensajeDeError(null, 'x')).toBe('x');
+  });
+});

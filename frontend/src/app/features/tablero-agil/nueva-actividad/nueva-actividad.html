@@ -1,0 +1,81 @@
+<app-modal [abierto]="abierto()" titulo="Nueva actividad" tamano="lg" (cerrar)="cerrar.emit()">
+  <div class="grid gap-3 sm:grid-cols-2">
+    <div class="sm:col-span-2">
+      <app-input
+        etiqueta="Nombre *"
+        placeholder="¿Qué se va a hacer?"
+        [error]="errorNombre()"
+        [ngModel]="nombre()"
+        (ngModelChange)="nombre.set($event)"
+        name="nombre"
+      />
+    </div>
+
+    <app-select etiqueta="Tipo" [opciones]="tipos" [ngModel]="tipo()" (ngModelChange)="tipo.set($event)" name="tipo" />
+    <app-select
+      etiqueta="Prioridad"
+      [opciones]="prioridades"
+      [ngModel]="prioridad()"
+      (ngModelChange)="prioridad.set($event)"
+      name="prioridad"
+    />
+
+    <app-datepicker etiqueta="Inicio *" [ngModel]="inicio()" (ngModelChange)="inicio.set($event)" name="inicio" />
+    <app-datepicker
+      etiqueta="Fin *"
+      [error]="errorFechas()"
+      [ngModel]="fin()"
+      (ngModelChange)="fin.set($event)"
+      name="fin"
+    />
+
+    <div class="sm:col-span-2">
+      <app-input
+        etiqueta="Estimación *"
+        placeholder="8h"
+        ayuda="Horas que se espera que tome. Use h, m y d (1d = {{ horasPorJornada() }} h)."
+        [error]="errorEstimado()"
+        [ngModel]="estimado()"
+        (ngModelChange)="estimado.set($event)"
+        name="estimado"
+      />
+    </div>
+
+    <div class="sm:col-span-2">
+      <app-textarea
+        etiqueta="Descripción"
+        [filas]="3"
+        [ngModel]="descripcion()"
+        (ngModelChange)="descripcion.set($event)"
+        name="descripcion"
+      />
+    </div>
+
+    <div class="sm:col-span-2">
+      <app-textarea
+        etiqueta="Motivo de la nueva actividad"
+        [filas]="2"
+        placeholder="Obligatorio si el proyecto ya está en ejecución"
+        [ngModel]="motivo()"
+        (ngModelChange)="motivo.set($event)"
+        name="motivo"
+      />
+    </div>
+
+    @if (!recursoId()) {
+      <p class="rounded-md bg-alerta/10 px-3 py-2 text-xs text-neutro-600 sm:col-span-2">
+        Su usuario no tiene un recurso asociado, así que la actividad quedará sin responsable.
+      </p>
+    }
+    @if (errorServidor()) {
+      <p class="rounded-md bg-peligro/10 px-3 py-2 text-sm text-peligro sm:col-span-2" role="alert">
+        {{ errorServidor() }}
+      </p>
+    }
+  </div>
+
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="cerrar.emit()">Cancelar</app-boton>
+    <app-boton [cargando]="guardando()" (clic)="guardar()">Crear actividad</app-boton>
+  </div>
+</app-modal>

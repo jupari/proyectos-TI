@@ -1,0 +1,283 @@
+<section class="flex flex-col gap-4" aria-label="Tablero del proyecto">
+  <!-- Barra superior: tipo de tablero, filtros rápidos y acciones -->
+  <div class="flex flex-wrap items-end gap-3">
+    <div class="w-56">
+      <app-input
+        etiqueta="Buscar"
+        placeholder="Código o nombre"
+        [ngModel]="texto()"
+        (ngModelChange)="texto.set($event)"
+        name="buscar"
+      />
+    </div>
+    <div class="w-44">
+      <app-select
+        etiqueta="Responsable"
+        placeholder="Todos"
+        [limpiable]="true"
+        [opciones]="opcionesResponsable()"
+        [ngModel]="responsable()"
+        (ngModelChange)="responsable.set($event)"
+        name="responsable"
+      />
+    </div>
+    <div class="w-40">
+      <app-select
+        etiqueta="Tipo"
+        placeholder="Todos"
+        [limpiable]="true"
+        [opciones]="opcionesTipo()"
+        [ngModel]="tipo()"
+        (ngModelChange)="tipo.set($event)"
+        name="tipo"
+      />
+    </div>
+    @if (opcionesEpica().length > 0) {
+      <div class="w-44">
+        <app-select
+          etiqueta="Épica"
+          placeholder="Todas"
+          [limpiable]="true"
+          [opciones]="opcionesEpica()"
+          [ngModel]="epica()"
+          (ngModelChange)="epica.set($event)"
+          name="epica"
+        />
+      </div>
+    }
+    <label class="flex h-10 items-center gap-2 text-sm text-neutro-700">
+      <input
+        type="checkbox"
+        class="size-4 rounded border-neutro-300"
+        [checked]="soloMias()"
+        (change)="soloMias.set($any($event.target).checked)"
+      />
+      Solo mis tareas
+    </label>
+    @if (hayFiltros()) {
+      <app-boton variante="secundario" tamano="sm" (clic)="limpiarFiltros()">Limpiar</app-boton>
+    }
+    <div class="ml-auto flex items-center gap-2">
+      <app-boton variante="secundario" tamano="sm" (clic)="recargar()">Actualizar</app-boton>
+      <app-boton (clic)="nuevaAbierta.set(true)">+ Actividad</app-boton>
+    </div>
+  </div>
+
+  @if (config(); as c) {
+    <p class="text-xs text-neutro-500">
+      Tablero {{ c.tipo === 'SCRUM' ? 'Scrum' : 'Kanban' }}
+      @if (c.sincronizado_jira) {
+        · Proyecto sincronizado con Jira: las tareas importadas se mueven en Jira, aquí solo se registra tiempo.
+      }
+      @if (c.tipo === 'SCRUM' && !c.sprint_activo) {
+        · No hay un sprint activo, por eso no se muestran tarjetas.
+      }
+    </p>
+  }
+
+  @if (cargando()) {
+    <p class="py-10 text-center text-sm text-neutro-500" role="status">Cargando el tablero…</p>
+  } @else if (error()) {
+    <div class="rounded-panel border border-peligro/30 bg-peligro/5 p-4 text-sm text-peligro" role="alert">
+      No se pudo cargar el tablero.
+      <button type="button" class="ml-2 font-semibold underline" (click)="recargar()">Reintentar</button>
+    </div>
+  } @else {
+    @if (hayFiltros() || soloMias()) {
+      <p class="text-xs text-neutro-500" role="status">{{ totalVisible() }} tarjeta(s) con los filtros aplicados.</p>
+    }
+
+    <div class="flex items-start gap-3 overflow-x-auto pb-3">
+      @for (col of columnasVisibles(); track col.id) {
+        <div
+          class="flex w-72 shrink-0 flex-col gap-3 rounded-panel border border-t-4 border-neutro-200 bg-neutro-50 p-3 transition"
+          [class]="colorColumna(col.estado)"
+          [class.ring-2]="columnaDestino() === col.id"
+          [class.ring-primario-400]="columnaDestino() === col.id"
+          [class.bg-primario-50]="columnaDestino() === col.id"
+          (dragover)="sobreColumna($event, col)"
+          (drop)="soltarEn($event, col)"
+          role="list"
+          [attr.aria-label]="'Columna ' + col.nombre"
+        >
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-sm font-bold text-neutro-900">{{ col.nombre }}</h3>
+            <span
+              class="rounded-full px-2 py-0.5 text-xs font-semibold"
+              [class]="col.excede_wip ? 'bg-peligro/10 text-peligro' : 'bg-neutro-200 text-neutro-700'"
+              [attr.title]="col.limite_wip ? 'Límite de tareas en curso: ' + col.limite_wip : null"
+            >
+              {{ col.tarjetas.length }}{{ col.limite_wip ? ' / ' + col.limite_wip : '' }}
+            </span>
+          </div>
+          @if (col.excede_wip) {
+            <p class="rounded-md bg-peligro/10 px-2 py-1 text-xs font-medium text-peligro">
+              Se superó el límite de {{ col.limite_wip }} tarjetas.
+            </p>
+          }
+
+          <ul class="flex min-h-16 flex-col gap-2.5">
+            @for (t of col.tarjetas; track t.id; let i = $index) {
+              <li (dragover)="sobreColumna($event, col)" (drop)="soltarEn($event, col, i)">
+                <article
+                  class="flex flex-col gap-2 rounded-input border border-neutro-200 bg-surface p-3 shadow-tarjeta transition hover:shadow-md"
+                  [class.cursor-grab]="!t.bloqueada_por_jira"
+                  [class.opacity-50]="arrastrada()?.id === t.id || guardando() === t.id"
+                  [class.border-l-4]="t.vencida"
+                  [class.border-l-peligro]="t.vencida"
+                  [attr.draggable]="!t.bloqueada_por_jira"
+                  (dragstart)="iniciarArrastre($event, t)"
+                  (dragend)="terminarArrastre()"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <a [routerLink]="['/tareas', t.id]" class="text-xs font-semibold text-primario-700 hover:underline">
+                      {{ t.codigo }}
+                    </a>
+                    <span class="text-xs text-neutro-500">{{ ETIQUETAS_TIPO[t.tipo] }}</span>
+                  </div>
+                  <p class="text-sm font-semibold text-neutro-900">{{ t.nombre }}</p>
+                  @if (t.padre) {
+                    <p class="truncate text-xs text-neutro-500" [attr.title]="t.padre.nombre">
+                      ↳ {{ t.padre.codigo }} · {{ t.padre.nombre }}
+                    </p>
+                  }
+
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="rounded-full bg-neutro-100 px-2 py-0.5 text-xs font-medium text-neutro-600">
+                      {{ etiquetaPrioridad(t.prioridad) }}
+                    </span>
+                    @if (t.vencida) {
+                      <span class="rounded-full bg-peligro/10 px-2 py-0.5 text-xs font-semibold text-peligro">Vencida</span>
+                    }
+                    @if (t.epica_clave) {
+                      <span class="truncate rounded-full bg-primario-50 px-2 py-0.5 text-xs text-primario-700" [attr.title]="t.epica_nombre">
+                        {{ t.epica_clave }}
+                      </span>
+                    }
+                    @if (t.bloqueada_por_jira) {
+                      <span class="rounded-full bg-neutro-100 px-2 py-0.5 text-xs text-neutro-600" title="Se mueve en Jira">
+                        Jira
+                      </span>
+                    }
+                  </div>
+
+                  <div class="flex flex-col gap-1">
+                    <div
+                      class="h-1.5 overflow-hidden rounded-full bg-neutro-100"
+                      role="progressbar"
+                      [attr.aria-valuenow]="porcentaje(t)"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-label="Horas ejecutadas sobre las estimadas"
+                    >
+                      <div
+                        class="h-full rounded-full"
+                        [class]="excede(t) ? 'bg-peligro' : 'bg-primario-500'"
+                        [style.width.%]="porcentaje(t)"
+                      ></div>
+                    </div>
+                    <p class="flex items-center justify-between text-xs text-neutro-600">
+                      <span [class.text-peligro]="excede(t)">
+                        {{ horas(t.horas_ejecutadas) }} de {{ horas(t.horas_estimadas) }}
+                      </span>
+                      @if (t.horas_restantes !== null) {
+                        <span>Quedan {{ horas(t.horas_restantes) }}</span>
+                      }
+                    </p>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="flex items-center gap-2 text-xs text-neutro-600">
+                      <span
+                        class="grid size-6 place-items-center rounded-full bg-primario-100 text-[10px] font-bold text-primario-700"
+                        [attr.title]="t.responsable_nombre ?? 'Sin responsable'"
+                        >{{ iniciales(t.responsable_nombre) }}</span
+                      >
+                      <span class="truncate">{{ t.fecha_fin_plan | fechaCorta }}</span>
+                    </span>
+                    <button
+                      type="button"
+                      class="rounded-md border border-neutro-200 px-2 py-1 text-xs font-medium text-neutro-700 hover:bg-neutro-50"
+                      (click)="tarjetaTiempo.set(t)"
+                    >
+                      Registrar tiempo
+                    </button>
+                  </div>
+                </article>
+
+                @if (!t.bloqueada_por_jira) {
+                  <label class="mt-1 flex items-center gap-2 px-1 text-xs text-neutro-500">
+                    Mover a
+                    <select
+                      class="flex-1 rounded-md border border-neutro-200 bg-surface px-1 py-1 text-xs text-neutro-700"
+                      [attr.aria-label]="'Mover ' + t.codigo + ' a otra columna'"
+                      (change)="moverA(t, $any($event.target).value); $any($event.target).value = ''"
+                    >
+                      <option value="">—</option>
+                      @for (opcion of opcionesMover(); track opcion.valor) {
+                        @if (opcion.valor !== col.id) {
+                          <option [value]="opcion.valor">{{ opcion.etiqueta }}</option>
+                        }
+                      }
+                    </select>
+                  </label>
+                }
+              </li>
+            } @empty {
+              <li class="rounded-input border border-dashed border-neutro-300 px-3 py-4 text-center text-xs text-neutro-400">
+                {{ hayFiltros() ? 'Sin tarjetas con estos filtros.' : 'Suelte aquí una tarjeta.' }}
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+
+    @if (sinColumna().length > 0) {
+      <div class="rounded-panel border border-alerta/40 bg-alerta/5 p-3 text-sm text-neutro-700">
+        <p class="font-semibold">Tareas sin columna ({{ sinColumna().length }})</p>
+        <p class="text-xs text-neutro-600">
+          Su estado no tiene una columna en este tablero. Pida que se agregue la columna correspondiente.
+        </p>
+        <ul class="mt-2 flex flex-wrap gap-2 text-xs">
+          @for (t of sinColumna(); track t.id) {
+            <li>
+              <a [routerLink]="['/tareas', t.id]" class="rounded-full bg-neutro-100 px-2 py-1 hover:bg-neutro-200">
+                {{ t.codigo }} · {{ t.nombre }}
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  }
+</section>
+
+<app-registrar-tiempo
+  [tarjeta]="tarjetaTiempo()"
+  [horasPorJornada]="horasPorJornada()"
+  (cerrar)="tarjetaTiempo.set(null)"
+  (registrado)="tiempoRegistrado()"
+/>
+
+<app-nueva-actividad
+  [abierto]="nuevaAbierta()"
+  [proyectoId]="proyectoId()"
+  [recursoId]="miRecurso()"
+  [horasPorJornada]="horasPorJornada()"
+  (cerrar)="nuevaAbierta.set(false)"
+  (creada)="actividadCreada()"
+/>
+
+<app-modal [abierto]="bloqueo() !== null" titulo="Bloquear tarea" (cerrar)="cancelarBloqueo()">
+  <app-textarea
+    etiqueta="Motivo del bloqueo *"
+    [ngModel]="notaBloqueo()"
+    (ngModelChange)="notaBloqueo.set($event)"
+    name="notaBloqueo"
+  />
+  <div pie class="flex gap-2">
+    <app-boton variante="secundario" (clic)="cancelarBloqueo()">Cancelar</app-boton>
+    <app-boton (clic)="confirmarBloqueo()">Confirmar</app-boton>
+  </div>
+</app-modal>

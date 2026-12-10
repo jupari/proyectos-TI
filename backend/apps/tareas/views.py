@@ -403,6 +403,9 @@ class TableroTarjetasView(_TableroBase):
             recurso = getattr(request.user, "recurso", None)
             filtros["responsable"] = str(recurso.id) if recurso else SIN_RECURSO
         alcance = self.filtrar_por_rol(Tarea.objects.filter(proyecto=proyecto, activo=True))
-        return Response(
-            armar_tablero(proyecto, alcance, sprint=parametros.get("sprint"), filtros=filtros)
+        datos = armar_tablero(proyecto, alcance, sprint=parametros.get("sprint"), filtros=filtros)
+        recurso = getattr(request.user, "recurso", None)
+        datos["mi_recurso"] = (
+            {"id": str(recurso.id), "nombre": recurso.nombre} if recurso is not None else None
         )
+        return Response(datos)

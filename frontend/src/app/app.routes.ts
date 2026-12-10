@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { environment } from '../environments/environment';
 import { autenticadoGuard } from './core/guards/autenticado.guard';
 import { cambioClaveGuard } from './core/guards/cambio-clave.guard';
+import { inicioGuard } from './core/guards/inicio.guard';
 import { permisoGuard } from './core/guards/permiso.guard';
 import { CambiarClave } from './features/auth/cambiar-clave';
 import { GoogleCallback } from './features/auth/google-callback';
@@ -33,7 +34,7 @@ export const routes: Routes = [
     canActivate: [autenticadoGuard, cambioClaveGuard],
     canActivateChild: [cambioClaveGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'tablero' },
+      { path: '', pathMatch: 'full', canActivate: [inicioGuard], children: [] },
       {
         path: 'tablero',
         loadChildren: () => import('./features/tablero/tablero.routes').then((m) => m.tableroRoutes),
@@ -42,6 +43,11 @@ export const routes: Routes = [
         path: 'mi-trabajo',
         loadComponent: () =>
           import('./features/tablero/mi-trabajo/mi-trabajo').then((m) => m.MiTrabajoPagina),
+      },
+      {
+        path: 'mi-tablero',
+        loadComponent: () =>
+          import('./features/tablero-agil/paginas/mi-tablero').then((m) => m.MiTablero),
       },
       {
         path: 'proyectos',
