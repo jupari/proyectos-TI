@@ -128,6 +128,7 @@
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <app-card titulo="Ejecución mensual (horas)">
+          <p class="mb-2 text-xs text-neutro-500">Horas planeadas frente a ejecutadas, por mes.</p>
           @if (cargandoEjecucion()) {
             <div class="h-40 animate-pulse rounded bg-neutro-100"></div>
           } @else if (comparativoPorMes().length === 0) {
@@ -136,14 +137,15 @@
             <app-grafico
               tipo="line"
               [datos]="graficoEjecucionMensual()"
-              [opciones]="opcionesGraficoSinLeyenda"
+              [opciones]="opcionesGraficoMes"
               etiqueta="Horas planeadas frente a ejecutadas por mes"
-              [columnasTabla]="['Mes', 'Horas plan', 'Horas ejec.']"
+              [columnasTabla]="['Mes', 'Horas planeadas', 'Horas ejecutadas']"
               [filasTabla]="filasTablaEjecucionMensual()"
             />
           }
         </app-card>
-        <app-card titulo="Consumo por recurso">
+        <app-card titulo="Consumo por recurso (horas)">
+          <p class="mb-2 text-xs text-neutro-500">Horas planeadas frente a ejecutadas, por persona.</p>
           @if (cargandoEjecucion()) {
             <div class="h-40 animate-pulse rounded bg-neutro-100"></div>
           } @else if (comparativoPorRecurso().length === 0) {
@@ -152,14 +154,15 @@
             <app-grafico
               tipo="bar"
               [datos]="graficoPorRecurso()"
-              [opciones]="opcionesGraficoSinLeyenda"
+              [opciones]="opcionesGraficoRecurso"
               etiqueta="Horas planeadas frente a ejecutadas por recurso"
-              [columnasTabla]="['Recurso', 'Horas plan', 'Horas ejec.']"
+              [columnasTabla]="['Recurso', 'Horas planeadas', 'Horas ejecutadas']"
               [filasTabla]="filasTablaPorRecurso()"
             />
           }
         </app-card>
-        <app-card titulo="Tareas por estado">
+        <app-card titulo="Tareas por estado (cantidad)">
+          <p class="mb-2 text-xs text-neutro-500">Número de tareas en cada estado.</p>
           @if (!resumenTareas()) {
             <div class="h-40 animate-pulse rounded bg-neutro-100"></div>
           } @else if (resumenTareas()!.total === 0) {
@@ -168,7 +171,7 @@
             <app-grafico
               tipo="bar"
               [datos]="graficoTareasPorEstado()"
-              [opciones]="opcionesGraficoSinLeyenda"
+              [opciones]="opcionesGraficoTareas"
               etiqueta="Cantidad de tareas por estado"
               [columnasTabla]="['Estado', 'Tareas']"
               [filasTabla]="filasTablaTareasPorEstado()"

@@ -1287,8 +1287,8 @@ export class DetalleProyecto {
     return {
       labels: serie.map((fila) => this.etiquetaMes(fila)),
       datasets: [
-        { label: 'Horas plan', data: serie.map((f) => f.horas_plan), borderColor: this.MARCA_400, backgroundColor: 'transparent' },
-        { label: 'Horas ejec.', data: serie.map((f) => f.horas_ejec), borderColor: this.MARCA_900, backgroundColor: 'transparent' },
+        { label: 'Horas planeadas', data: serie.map((f) => f.horas_plan), borderColor: this.MARCA_400, backgroundColor: 'transparent' },
+        { label: 'Horas ejecutadas', data: serie.map((f) => f.horas_ejec), borderColor: this.MARCA_900, backgroundColor: 'transparent' },
       ],
     };
   });
@@ -1302,8 +1302,8 @@ export class DetalleProyecto {
     return {
       labels: filas.map((f) => f.recurso_nombre ?? ''),
       datasets: [
-        { label: 'Horas plan', data: filas.map((f) => f.horas_plan), backgroundColor: this.MARCA_400 },
-        { label: 'Horas ejec.', data: filas.map((f) => f.horas_ejec), backgroundColor: this.MARCA_900 },
+        { label: 'Horas planeadas', data: filas.map((f) => f.horas_plan), backgroundColor: this.MARCA_400 },
+        { label: 'Horas ejecutadas', data: filas.map((f) => f.horas_ejec), backgroundColor: this.MARCA_900 },
       ],
     };
   });
@@ -1335,10 +1335,31 @@ export class DetalleProyecto {
     ]);
   });
 
-  protected readonly opcionesGraficoSinLeyenda: ChartOptions = {
-    plugins: { legend: { display: false } },
-    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-  };
+  /** Opciones de un gráfico con títulos de ejes para que se lea qué se mide. La leyenda solo
+   * se muestra cuando hay dos series que comparar (plan frente a ejecutado). */
+  private opcionesRotuladas(ejeX: string, ejeY: string, unidad: string, leyenda: boolean): ChartOptions {
+    return {
+      plugins: {
+        legend: { display: leyenda, position: 'top', align: 'end' },
+        tooltip: {
+          callbacks: { label: (ctx) => `${ctx.dataset.label ?? ''}: ${ctx.formattedValue} ${unidad}` },
+        },
+      },
+      scales: {
+        x: { title: { display: true, text: ejeX } },
+        y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: ejeY } },
+      },
+    };
+  }
+
+  protected readonly opcionesGraficoMes = this.opcionesRotuladas('Mes', 'Horas', 'h', true);
+  protected readonly opcionesGraficoRecurso = this.opcionesRotuladas('Recurso', 'Horas', 'h', true);
+  protected readonly opcionesGraficoTareas = this.opcionesRotuladas(
+    'Estado de la tarea',
+    'Número de tareas',
+    'tarea(s)',
+    false,
+  );
 
   private cargarResumenTareas(): void {
     this.tableroService.tareas({ proyecto: this.id }).subscribe({
