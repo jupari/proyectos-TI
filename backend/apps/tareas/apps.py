@@ -8,6 +8,7 @@ class TareasConfig(AppConfig):
     def ready(self):
         from django.db.models.signals import post_delete, post_save
 
+        from apps.proyectos.models import Proyecto
         from apps.tareas import signals
         from apps.tareas.models import Tarea
 
@@ -20,4 +21,9 @@ class TareasConfig(AppConfig):
             signals.recalcular_avance_del_proyecto,
             sender=Tarea,
             dispatch_uid="tareas.recalcular_avance_proyecto_borrar",
+        )
+        post_save.connect(
+            signals.crear_tablero_del_proyecto,
+            sender=Proyecto,
+            dispatch_uid="tareas.crear_tablero_del_proyecto",
         )

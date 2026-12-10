@@ -60,6 +60,26 @@ class EstadoAprobacion(models.TextChoices):
 class OrigenRegistro(models.TextChoices):
     MANUAL = "MANUAL", "Manual"
     JIRA = "JIRA", "Jira/Tempo"
+    TABLERO = "TABLERO", "Tablero"
+
+
+class OrigenTrabajo(models.TextChoices):
+    """Cómo se capturó un `RegistroTrabajo` (fase 17)."""
+
+    TABLERO = "TABLERO", "Tablero"
+    CRONOMETRO = "CRONOMETRO", "Cronómetro"
+
+
+class TipoTablero(models.TextChoices):
+    SCRUM = "SCRUM", "Scrum"
+    KANBAN = "KANBAN", "Kanban"
+
+
+class OrigenSprint(models.TextChoices):
+    """`JIRA`: lo trae la importación y es de solo lectura. `APLICACION`: creado aquí."""
+
+    APLICACION = "APLICACION", "Aplicación"
+    JIRA = "JIRA", "Jira"
 
 
 class Semaforo(models.TextChoices):

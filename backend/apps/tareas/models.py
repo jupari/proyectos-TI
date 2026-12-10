@@ -1,7 +1,16 @@
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 
-from apps.core.choices import EstadoSprint, EstadoTarea, Prioridad, TipoDependencia, TipoTarea
+from apps.core.choices import (
+    EstadoSprint,
+    EstadoTarea,
+    OrigenSprint,
+    Prioridad,
+    TipoDependencia,
+    TipoTablero,
+    TipoTarea,
+)
 from apps.core.models import ModeloBase
 from apps.core.validators import validar_porcentaje, validar_positivo
 from apps.proyectos.models import FaseProyecto, Proyecto
@@ -9,11 +18,18 @@ from apps.recursos.models import Recurso
 
 
 class Sprint(ModeloBase):
-    """Sprint de Jira (fase 14). Solo se crea desde la importación: la
-    aplicación no lo edita, igual que `RegistroEjecucion.origen=JIRA`."""
+    """Sprint de un proyecto. `origen=JIRA` (fase 14): lo crea la importación y la aplicación
+    no lo edita. `origen=APLICACION` (fase 17): se crea, inicia y cierra desde el tablero."""
 
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name="sprints")
-    id_jira = models.PositiveIntegerField()
+    id_jira = models.PositiveIntegerField(null=True, blank=True)
+    origen = models.CharField(
+        max_length=12, choices=OrigenSprint.choices, default=OrigenSprint.JIRA
+    )
+    # Horas estimadas comprometidas al iniciar el sprint: base del burndown y la velocidad.
+    horas_comprometidas = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
     nombre = models.CharField(max_length=200)
     estado = models.CharField(
         max_length=10, choices=EstadoSprint.choices, default=EstadoSprint.FUTURO
@@ -29,10 +45,77 @@ class Sprint(ModeloBase):
         ordering = ["proyecto", "-fecha_inicio", "nombre"]
         constraints = [
             models.UniqueConstraint(fields=["proyecto", "id_jira"], name="sprint_jira_unico"),
+            models.CheckConstraint(
+                condition=Q(origen=OrigenSprint.APLICACION) | Q(id_jira__isnull=False),
+                name="sprint_origen_jira_requiere_id",
+            ),
         ]
 
     def __str__(self):
         return f"{self.proyecto.codigo} — {self.nombre}"
+
+
+class TableroProyecto(ModeloBase):
+    """Configuración del tablero ágil de un proyecto (fase 17). Hay uno por proyecto; se crea
+    solo (`servicios.asegurar_tablero`) con las columnas por defecto."""
+
+    proyecto = models.OneToOneField(Proyecto, on_delete=models.CASCADE, related_name="tablero")
+    tipo = models.CharField(max_length=10, choices=TipoTablero.choices, default=TipoTablero.KANBAN)
+    duracion_sprint_dias = models.PositiveSmallIntegerField(default=14)
+    # Horas que equivalen a «1d» al registrar tiempo («1d 2h» = 10 h con 8 h por jornada).
+    horas_por_jornada = models.DecimalField(max_digits=4, decimal_places=2, default=8)
+
+    class Meta:
+        verbose_name = "tablero de proyecto"
+        verbose_name_plural = "tableros de proyecto"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(duracion_sprint_dias__gte=1) & Q(duracion_sprint_dias__lte=60),
+                name="tableroproyecto_duracion_sprint_valida",
+            ),
+            models.CheckConstraint(
+                condition=Q(horas_por_jornada__gte=1) & Q(horas_por_jornada__lte=24),
+                name="tableroproyecto_jornada_valida",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.proyecto.codigo} — tablero {self.get_tipo_display()}"
+
+
+class ColumnaTablero(ModeloBase):
+    """Columna de un tablero. Cada una equivale a un `EstadoTarea`: varias columnas pueden
+    compartir estado (p. ej. «Code review» y «QA» → `EN_REVISION`)."""
+
+    tablero = models.ForeignKey(TableroProyecto, on_delete=models.CASCADE, related_name="columnas")
+    nombre = models.CharField(max_length=80)
+    orden = models.PositiveIntegerField()
+    estado = models.CharField(max_length=15, choices=EstadoTarea.choices)
+    limite_wip = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "columna de tablero"
+        verbose_name_plural = "columnas de tablero"
+        ordering = ["tablero", "orden"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tablero", "nombre"],
+                condition=Q(activo=True),
+                name="columnatablero_nombre_unico",
+            ),
+            models.UniqueConstraint(
+                fields=["tablero", "orden"],
+                condition=Q(activo=True),
+                name="columnatablero_orden_unico",
+            ),
+            models.CheckConstraint(
+                condition=Q(limite_wip__isnull=True) | Q(limite_wip__gt=0),
+                name="columnatablero_wip_positivo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.tablero.proyecto.codigo} — {self.nombre}"
 
 
 class Tarea(ModeloBase):
@@ -71,6 +154,17 @@ class Tarea(ModeloBase):
     creada_durante_ejecucion = models.BooleanField(default=False)
     motivo_creacion = models.TextField(blank=True)
     clave_jira = models.CharField(max_length=30, null=True, blank=True, unique=True)
+    # Tablero ágil (fase 17): columna actual y tiempo que falta según quien trabaja la tarea.
+    columna = models.ForeignKey(
+        ColumnaTablero, null=True, blank=True, on_delete=models.SET_NULL, related_name="tareas"
+    )
+    horas_restantes = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
     # Datos que llegan de Jira (fase 14); la aplicación no los edita.
     sprint = models.ForeignKey(
         Sprint, null=True, blank=True, on_delete=models.SET_NULL, related_name="tareas"
@@ -123,3 +217,20 @@ class DependenciaTarea(ModeloBase):
 
     def __str__(self):
         return f"{self.tarea_origen.codigo} → {self.tarea_destino.codigo} ({self.tipo})"
+
+
+class ComentarioTarea(ModeloBase):
+    """Comentario sobre una tarea (fase 17). El autor es `creado_por`."""
+
+    tarea = models.ForeignKey(Tarea, on_delete=models.CASCADE, related_name="comentarios")
+    texto = models.TextField()
+    editado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "comentario de tarea"
+        verbose_name_plural = "comentarios de tarea"
+        ordering = ["tarea", "creado_en"]
+        indexes = [models.Index(fields=["tarea", "creado_en"])]
+
+    def __str__(self):
+        return f"{self.tarea.codigo}: {self.texto[:40]}"

@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
-from apps.core.choices import EstadoAprobacion, OrigenRegistro, Periodicidad
+from apps.core.choices import EstadoAprobacion, OrigenRegistro, OrigenTrabajo, Periodicidad
 from apps.core.models import ModeloBase
 from apps.core.validators import validar_positivo
 from apps.proyectos.models import Proyecto, RubroPresupuesto
@@ -56,8 +56,11 @@ class RegistroEjecucion(ModeloBase):
         verbose_name_plural = "registros de ejecución"
         ordering = ["-periodo_inicio"]
         constraints = [
+            # Solo impide duplicar registros que siguen abiertos: un día ya aprobado admite más
+            # tiempo (fase 17), que se registra aparte y se aprueba aparte.
             models.UniqueConstraint(
                 fields=["recurso", "proyecto", "tarea", "periodicidad", "periodo_inicio"],
+                condition=~Q(estado_aprobacion=EstadoAprobacion.APROBADO),
                 name="registroejecucion_unico",
             ),
             models.CheckConstraint(
@@ -85,6 +88,50 @@ class RegistroEjecucion(ModeloBase):
     def save(self, *args, **kwargs):
         self.costo = self.horas * self.valor_hora_aplicado
         super().save(*args, **kwargs)
+
+
+class RegistroTrabajo(ModeloBase):
+    """Tiempo que un recurso dedicó a una tarea un día concreto («log work» de Jira, fase 17).
+
+    Es el detalle; lo que se aprueba y costea es el `RegistroEjecucion` diario en el que se
+    consolida (`registro`)."""
+
+    tarea = models.ForeignKey(Tarea, on_delete=models.CASCADE, related_name="registros_trabajo")
+    recurso = models.ForeignKey(
+        Recurso, on_delete=models.CASCADE, related_name="registros_trabajo"
+    )
+    fecha = models.DateField()
+    horas = models.DecimalField(max_digits=5, decimal_places=2, validators=[validar_positivo])
+    comentario = models.TextField(blank=True)
+    hora_inicio = models.TimeField(null=True, blank=True)
+    origen = models.CharField(
+        max_length=12, choices=OrigenTrabajo.choices, default=OrigenTrabajo.TABLERO
+    )
+    registro = models.ForeignKey(
+        RegistroEjecucion,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="trabajos",
+    )
+
+    class Meta:
+        verbose_name = "registro de trabajo"
+        verbose_name_plural = "registros de trabajo"
+        ordering = ["-fecha", "-creado_en"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(horas__gt=0) & Q(horas__lte=24),
+                name="registrotrabajo_horas_validas",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["recurso", "fecha"]),
+            models.Index(fields=["tarea", "fecha"]),
+        ]
+
+    def __str__(self):
+        return f"{self.recurso.nombre} — {self.tarea.codigo} {self.fecha} ({self.horas} h)"
 
 
 class GastoEjecutado(ModeloBase):

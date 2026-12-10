@@ -16,6 +16,7 @@ from apps.core.choices import (
 )
 from apps.core.exceptions import ErrorConflicto
 from apps.core.services import registrar_evento
+from apps.tareas.models import ColumnaTablero, TableroProyecto
 
 PROFUNDIDAD_MAXIMA = 3
 ESTADOS_TERMINALES_TAREA = {EstadoTarea.COMPLETADA, EstadoTarea.CANCELADA}
@@ -238,3 +239,26 @@ def fechas_sugeridas(tarea):
         "fecha_inicio_sugerida": fecha_inicio,
         "fecha_fin_sugerida": fecha_inicio + datetime.timedelta(days=duracion),
     }
+
+
+COLUMNAS_POR_DEFECTO = [
+    ("Por hacer", EstadoTarea.PENDIENTE),
+    ("En curso", EstadoTarea.EN_PROGRESO),
+    ("En revisión", EstadoTarea.EN_REVISION),
+    ("Bloqueada", EstadoTarea.BLOQUEADA),
+    ("Hecha", EstadoTarea.COMPLETADA),
+    ("Cancelada", EstadoTarea.CANCELADA),
+]
+
+
+@transaction.atomic
+def asegurar_tablero(proyecto):
+    """Devuelve el tablero del proyecto, creándolo (Kanban, con las columnas por defecto) si
+    todavía no existe. Idempotente."""
+    tablero, creado = TableroProyecto.objects.get_or_create(proyecto=proyecto)
+    if creado:
+        for orden, (nombre, estado) in enumerate(COLUMNAS_POR_DEFECTO, start=1):
+            ColumnaTablero.objects.create(
+                tablero=tablero, nombre=nombre, orden=orden, estado=estado
+            )
+    return tablero

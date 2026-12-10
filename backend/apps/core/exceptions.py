@@ -80,6 +80,15 @@ MENSAJES_CONSTRAINT = {
     "registroejecucion_unico": (
         "Ya existe un registro de ejecución para ese recurso, proyecto, tarea y periodo."
     ),
+    "tableroproyecto_duracion_sprint_valida": (
+        "La duración del sprint debe estar entre 1 y 60 días."
+    ),
+    "tableroproyecto_jornada_valida": "La jornada debe estar entre 1 y 24 horas.",
+    "columnatablero_nombre_unico": "Ya existe una columna con ese nombre en el tablero.",
+    "columnatablero_orden_unico": "Ya existe una columna con ese orden en el tablero.",
+    "columnatablero_wip_positivo": "El límite WIP debe ser mayor que cero.",
+    "sprint_origen_jira_requiere_id": "Un sprint de Jira debe tener el identificador de Jira.",
+    "registrotrabajo_horas_validas": "Las horas deben ser mayores que cero y no pasar de 24.",
     "registroejecucion_horas_positivas": "Las horas deben ser mayores que cero.",
     "registroejecucion_fin_despues_de_inicio": (
         "El fin del periodo debe ser igual o posterior al inicio."
