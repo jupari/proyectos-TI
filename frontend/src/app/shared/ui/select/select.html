@@ -3,6 +3,7 @@
     <span [id]="id + '-label'" class="text-sm font-medium text-neutro-700">{{ etiqueta() }}</span>
   }
   <button
+    #boton
     type="button"
     role="combobox"
     [attr.aria-expanded]="abierto()"
@@ -14,8 +15,8 @@
       px-3 py-2 text-sm text-left focus:outline-none focus:ring-2 focus:ring-primario-500
       focus:border-primario-500 disabled:cursor-not-allowed disabled:opacity-50"
     [class.border-peligro]="!!error()"
-    (click)="alternar()"
-    (keydown)="alTeclaBoton($event)"
+    (click)="registrarBoton(boton); alternar()"
+    (keydown)="registrarBoton(boton); alTeclaBoton($event)"
   >
     <span [class.text-neutro-400]="!etiquetaSeleccionada()" class="truncate">
       {{ etiquetaSeleccionada() ?? placeholder() }}
@@ -45,7 +46,12 @@
 
   @if (abierto()) {
     <div
-      class="absolute z-10 top-full mt-1 w-full rounded-panel border border-neutro-200 bg-surface shadow-tarjeta"
+      data-select-panel
+      class="fixed z-[100] flex flex-col overflow-hidden rounded-panel border border-neutro-200 bg-surface shadow-hover"
+      [style.top.px]="posicionPanel().top"
+      [style.left.px]="posicionPanel().left"
+      [style.width.px]="posicionPanel().width"
+      [style.max-height.px]="posicionPanel().maxHeight"
     >
       @if (conBusqueda()) {
         <input
@@ -61,7 +67,7 @@
         role="listbox"
         [id]="id + '-listbox'"
         [attr.aria-labelledby]="id + '-label'"
-        class="max-h-60 overflow-auto py-1"
+        class="min-h-0 flex-1 overflow-auto py-1"
         tabindex="0"
         (keydown)="alTeclaLista($event)"
       >

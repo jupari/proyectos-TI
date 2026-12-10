@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, forwardRef, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, forwardRef, inject, input, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { noop } from '../../utils/noop';
 
@@ -38,6 +38,26 @@ export class Select implements ControlValueAccessor {
   protected readonly indiceActivo = signal(0);
   protected readonly valor = signal<string | null>(null);
   protected readonly deshabilitado = signal(false);
+
+  /** Posición del panel desplegable. Es `fixed` (equivale a «appendTo body»): así no lo
+   * recorta el `overflow` de un modal, tarjeta o tabla que contenga al select. */
+  protected readonly posicionPanel = signal<{ top: number; left: number; width: number; maxHeight: number }>({
+    top: 0,
+    left: 0,
+    width: 0,
+    maxHeight: 280,
+  });
+
+  private botonEl: HTMLElement | null = null;
+  private readonly reubicar = (evento?: Event): void => {
+    // El scroll de la propia lista de opciones no debe mover el panel.
+    if (evento?.target instanceof HTMLElement && evento.target.closest('[data-select-panel]')) return;
+    this.calcularPosicion();
+  };
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.escucharPosicion(false));
+  }
 
   protected readonly conBusqueda = computed(() => this.opciones().length > 10);
 
@@ -79,8 +99,42 @@ export class Select implements ControlValueAccessor {
     if (this.abierto()) {
       this.indiceActivo.set(0);
       this.termino.set('');
+      this.calcularPosicion();
+      this.escucharPosicion(true);
     } else {
+      this.escucharPosicion(false);
       this.alTocar();
+    }
+  }
+
+  protected registrarBoton(el: HTMLElement): void {
+    this.botonEl = el;
+  }
+
+  private calcularPosicion(): void {
+    const el = this.botonEl;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const margen = 8;
+    const debajo = window.innerHeight - r.bottom - margen;
+    const arriba = r.top - margen;
+    const abrirArriba = debajo < 160 && arriba > debajo;
+    const maxHeight = Math.max(120, Math.min(280, abrirArriba ? arriba : debajo));
+    this.posicionPanel.set({
+      top: abrirArriba ? Math.max(margen, r.top - maxHeight - 4) : r.bottom + 4,
+      left: r.left,
+      width: r.width,
+      maxHeight,
+    });
+  }
+
+  private escucharPosicion(activo: boolean): void {
+    if (activo) {
+      window.addEventListener('scroll', this.reubicar, true);
+      window.addEventListener('resize', this.reubicar);
+    } else {
+      window.removeEventListener('scroll', this.reubicar, true);
+      window.removeEventListener('resize', this.reubicar);
     }
   }
 
@@ -88,6 +142,7 @@ export class Select implements ControlValueAccessor {
     this.valor.set(opcion.valor);
     this.alCambiar(opcion.valor);
     this.abierto.set(false);
+    this.escucharPosicion(false);
     this.alTocar();
   }
 
@@ -106,6 +161,7 @@ export class Select implements ControlValueAccessor {
     const objetivo = evento.target as HTMLElement;
     if (!objetivo.closest(`[data-select-id="${this.id}"]`)) {
       this.abierto.set(false);
+      this.escucharPosicion(false);
     }
   }
 
@@ -135,6 +191,7 @@ export class Select implements ControlValueAccessor {
     } else if (evento.key === 'Escape') {
       evento.preventDefault();
       this.abierto.set(false);
+      this.escucharPosicion(false);
     }
   }
 }
