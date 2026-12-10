@@ -1,4 +1,5 @@
 import { FaseProyecto, Hito } from '../../../../core/models';
+import { TareaLista } from '../../../tareas/data/tareas.model';
 
 export type ItemLineaTiempo =
   | { tipo: 'fase'; fecha: string; fase: FaseProyecto }
@@ -76,10 +77,24 @@ export interface ResumenLineaTiempo {
   proximoHito: Hito | null;
 }
 
+/** Una fase cuenta como completada si así está marcada o si todas sus tareas
+ * principales están cerradas y al menos una se completó (el estado de la fase es
+ * manual y a menudo no se actualiza cuando se termina su trabajo). */
+export function faseCompletada(
+  fase: FaseProyecto,
+  tareas: readonly Pick<TareaLista, 'fase' | 'estado' | 'activo' | 'tarea_padre'>[],
+): boolean {
+  if (fase.estado === 'COMPLETADA') return true;
+  const deFase = tareas.filter((t) => t.activo && !t.tarea_padre && t.fase === fase.id);
+  const cerradas = deFase.every((t) => t.estado === 'COMPLETADA' || t.estado === 'CANCELADA');
+  return deFase.length > 0 && cerradas && deFase.some((t) => t.estado === 'COMPLETADA');
+}
+
 export function resumirLineaTiempo(
   fases: readonly FaseProyecto[],
   hitos: readonly Hito[],
   hoy: string,
+  tareas: readonly Pick<TareaLista, 'fase' | 'estado' | 'activo' | 'tarea_padre'>[] = [],
 ): ResumenLineaTiempo {
   const fasesActivas = fases.filter((f) => f.activo);
   const hitosActivos = hitos.filter((h) => h.activo);
@@ -88,7 +103,7 @@ export function resumirLineaTiempo(
     .filter((h) => h.estado === 'PENDIENTE' && h.fecha_plan >= hoy)
     .sort((a, b) => a.fecha_plan.localeCompare(b.fecha_plan));
   return {
-    fasesCompletadas: fasesActivas.filter((f) => f.estado === 'COMPLETADA').length,
+    fasesCompletadas: fasesActivas.filter((f) => faseCompletada(f, tareas)).length,
     fasesTotal: fasesActivas.length,
     hitosCumplidos: hitosActivos.filter((h) => h.estado === 'CUMPLIDO').length,
     hitosTotal: hitosActivos.length,

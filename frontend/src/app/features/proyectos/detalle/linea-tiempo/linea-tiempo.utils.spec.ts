@@ -1,5 +1,5 @@
 import { EntregableHito, FaseProyecto, Hito } from '../../../../core/models';
-import { avanceDeFase, construirLineaTiempo, hitoVencido, hoyIso, resumirLineaTiempo } from './linea-tiempo.utils';
+import { avanceDeFase, construirLineaTiempo, hitoVencido, faseCompletada, hoyIso, resumirLineaTiempo } from './linea-tiempo.utils';
 
 const base = { activo: true, creado_en: '', actualizado_en: '', creado_por: null, actualizado_por: null };
 
@@ -78,5 +78,16 @@ describe('linea-tiempo.utils', () => {
 
   it('hoyIso usa la fecha local sin desfase de zona horaria', () => {
     expect(hoyIso(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  });
+
+  it('cuenta como completada una fase con todas sus tareas cerradas aunque su estado no se haya marcado', () => {
+    const f = { id: 'f1', estado: 'EN_PROGRESO', activo: true } as FaseProyecto;
+    const t = (estado: string, extra: object = {}) =>
+      ({ fase: 'f1', estado, activo: true, tarea_padre: null, ...extra }) as never;
+    expect(faseCompletada(f, [t('COMPLETADA'), t('CANCELADA')])).toBe(true);
+    expect(faseCompletada(f, [t('COMPLETADA'), t('EN_PROGRESO')])).toBe(false);
+    expect(faseCompletada(f, [t('COMPLETADA'), t('PENDIENTE', { tarea_padre: 'x' })])).toBe(true);
+    expect(faseCompletada(f, [])).toBe(false);
+    expect(faseCompletada({ ...f, estado: 'COMPLETADA' } as FaseProyecto, [])).toBe(true);
   });
 });

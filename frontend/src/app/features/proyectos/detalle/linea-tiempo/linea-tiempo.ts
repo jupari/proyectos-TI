@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 
 import {
   EntregableHito,
@@ -16,6 +16,8 @@ import { ToastService } from '../../../../core/ui/toast.service';
 import { FechaCortaPipe } from '../../../../shared/pipes';
 import { Badge } from '../../../../shared/ui/badge/badge';
 import { Boton } from '../../../../shared/ui/boton/boton';
+import { TareaLista } from '../../../tareas/data/tareas.model';
+import { TareasService } from '../../../tareas/data/tareas.service';
 import { EntregablesHitoService } from '../../data/proyectos.service';
 import {
   avanceDeFase,
@@ -45,6 +47,7 @@ export class LineaTiempo {
   private readonly entregablesService = inject(EntregablesHitoService);
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly toast = inject(ToastService);
+  private readonly tareasService = inject(TareasService);
 
   readonly proyectoId = input.required<string>();
   readonly fases = input.required<FaseProyecto[]>();
@@ -66,7 +69,19 @@ export class LineaTiempo {
   protected readonly items = computed(() =>
     construirLineaTiempo(this.ocultarFases() ? [] : this.fases(), this.hitos(), this.hoy),
   );
-  protected readonly resumen = computed(() => resumirLineaTiempo(this.fases(), this.hitos(), this.hoy));
+  /** Tareas del proyecto: sirven para saber qué fases ya terminaron su trabajo. */
+  private readonly tareas = signal<TareaLista[]>([]);
+  protected readonly resumen = computed(() =>
+    resumirLineaTiempo(this.fases(), this.hitos(), this.hoy, this.tareas()),
+  );
+  constructor() {
+    effect(() => {
+      this.tareasService
+        .listarTareas({ proyecto: this.proyectoId(), page_size: 200 })
+        .subscribe({ next: (r) => this.tareas.set(r.results), error: () => this.tareas.set([]) });
+    });
+  }
+
   protected readonly pctEntregables = computed(() => {
     const { entregablesListos, entregablesTotal } = this.resumen();
     return entregablesTotal === 0 ? 0 : Math.round((entregablesListos / entregablesTotal) * 100);
