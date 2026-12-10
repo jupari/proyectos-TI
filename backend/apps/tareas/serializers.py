@@ -3,6 +3,7 @@ import datetime
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.core.choices import EstadoTarea, TipoTablero
 from apps.core.roles import codigos_roles_de
 
 from .models import DependenciaTarea, Tarea
@@ -286,3 +287,26 @@ class TareaEscrituraSerializer(serializers.ModelSerializer):
             if padre_anterior:
                 recalcular_avance(padre_anterior)
         return instancia
+
+
+class ColumnaEntradaSerializer(serializers.Serializer):
+    id = serializers.UUIDField(required=False, allow_null=True)
+    nombre = serializers.CharField(max_length=80)
+    estado = serializers.ChoiceField(choices=EstadoTarea.choices)
+    limite_wip = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+
+
+class TableroConfiguracionSerializer(serializers.Serializer):
+    tipo = serializers.ChoiceField(choices=TipoTablero.choices, required=False)
+    duracion_sprint_dias = serializers.IntegerField(required=False, min_value=1, max_value=60)
+    horas_por_jornada = serializers.DecimalField(
+        max_digits=4, decimal_places=2, required=False, min_value=1, max_value=24
+    )
+    columnas = ColumnaEntradaSerializer(many=True, required=False)
+
+
+class MoverTarjetaSerializer(serializers.Serializer):
+    columna = serializers.UUIDField()
+    posicion = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    actualizado_en = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    nota = serializers.CharField(required=False, allow_blank=True, allow_null=True)

@@ -247,6 +247,14 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
   que cubre el día bloquea y lo importado de Jira solo advierte. Un recurso solo crea
   actividades en proyectos donde tiene una asignación activa.
 
+- **Fase 3 (hecha):** `apps/tareas/tablero.py` y la API:
+  `GET/PUT /proyectos/{id}/tablero/` (configuración y columnas),
+  `GET /proyectos/{id}/tablero/tarjetas/` (por columna, con filtros: sprint, responsable, épica,
+  tipo, texto y «mis tareas») y `POST /tareas/{id}/mover/` (columna, posición, límite WIP,
+  cambio de estado, 409 si la tarjeta cambió). Una **tarjeta es una tarea hoja** (sin subtareas
+  activas) y la tarea padre aparece como contexto; las tareas de Jira no se mueven aquí. Nuevo
+  campo `Tarea.orden_tablero` para el orden dentro de la columna.
+
 ## Decisiones tomadas
 
 1. **Días ya aprobados**: se puede registrar más tiempo; genera un consolidado adicional que se

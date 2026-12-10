@@ -165,6 +165,8 @@ class Tarea(ModeloBase):
         blank=True,
         validators=[MinValueValidator(0)],
     )
+    # Posición de la tarjeta dentro de su columna del tablero (fase 17).
+    orden_tablero = models.PositiveIntegerField(default=0)
     # Datos que llegan de Jira (fase 14); la aplicación no los edita.
     sprint = models.ForeignKey(
         Sprint, null=True, blank=True, on_delete=models.SET_NULL, related_name="tareas"

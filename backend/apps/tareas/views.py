@@ -2,23 +2,28 @@ from django.db.models import Q
 from django.utils.dateparse import parse_date
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.core.mixins import MixinAlcancePorRol
 from apps.core.roles import codigos_roles_de, resolver_proyecto_de_instancia
 from apps.core.views import ViewSetBase
+from apps.proyectos.models import Proyecto
 
 from .filters import FiltroDependenciaTarea, FiltroTarea
 from .models import DependenciaTarea, Tarea
 from .serializers import (
     DependenciaTareaSerializer,
+    MoverTarjetaSerializer,
+    TableroConfiguracionSerializer,
     TareaDetalleSerializer,
     TareaEscrituraSerializer,
     TareaListaSerializer,
 )
 from .services import cambiar_estado_tarea, fechas_sugeridas
+from .tablero import armar_tablero, configuracion, configurar_tablero, mover_tarjeta
 
 
 class PermisoTarea(BasePermission):
@@ -203,6 +208,29 @@ class TareaViewSet(MixinAlcancePorRol, ViewSetBase):
         return Response(serializer.data)
 
     @extend_schema(
+        summary="Mueve una tarjeta del tablero a otra columna o posición",
+        description="Si la columna equivale a otro estado, cambia el estado de la tarea. "
+        "Respeta el límite WIP; las tareas de Jira no se mueven aquí.",
+        request=MoverTarjetaSerializer,
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["post"], url_path="mover")
+    def mover(self, request, pk=None):
+        tarea = self.get_object()
+        entrada = MoverTarjetaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        tarjeta = mover_tarjeta(
+            tarea,
+            datos["columna"],
+            request.user,
+            posicion=datos.get("posicion"),
+            actualizado_en=datos.get("actualizado_en"),
+            nota=datos.get("nota"),
+        )
+        return Response(tarjeta)
+
+    @extend_schema(
         summary="Árbol de tareas de un proyecto",
         description="Jerarquía completa anidada en una sola consulta (docs/api-contrato.md §5).",
         parameters=[OpenApiParameter("proyecto", str, required=True)],
@@ -283,3 +311,98 @@ class DependenciaTareaViewSet(MixinAlcancePorRol, ViewSetBase):
         if self.request.query_params.get("activo") != "false":
             queryset = queryset.filter(activo=True)
         return self.filtrar_por_rol(queryset)
+
+
+
+# Un id que no existe: «mis tareas» de un usuario sin recurso no devuelve nada.
+SIN_RECURSO = "00000000-0000-0000-0000-000000000000"
+
+
+def _es_gestor(usuario, proyecto):
+    return proyecto.gerente_id == usuario.id or proyecto.lider_tecnico_id == usuario.id
+
+
+class _TableroBase(MixinAlcancePorRol, APIView):
+    """Resuelve el proyecto respetando el alcance del usuario (404 si no lo ve)."""
+
+    def _proyecto(self, proyecto_id):
+        visibles = self.filtrar_por_rol(Proyecto.objects.filter(pk=proyecto_id, activo=True))
+        proyecto = visibles.first()
+        if proyecto is None:
+            raise NotFound("El proyecto no existe.")
+        return proyecto
+
+
+class TableroProyectoView(_TableroBase):
+    """`GET`: configuración y columnas. `PUT`: la cambia (ADMIN, PMO o gestor del proyecto)."""
+
+    @extend_schema(
+        summary="Configuración del tablero de un proyecto", responses={200: {"type": "object"}}
+    )
+    def get(self, request, proyecto_id):
+        return Response(configuracion(self._proyecto(proyecto_id)))
+
+    @extend_schema(
+        summary="Cambia el tipo de tablero, la jornada y las columnas",
+        request=TableroConfiguracionSerializer,
+        responses={200: {"type": "object"}},
+    )
+    def put(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        codigos = codigos_roles_de(request.user)
+        es_gestor = "LIDER" in codigos and _es_gestor(request.user, proyecto)
+        if not (codigos & {"ADMIN", "PMO"} or es_gestor):
+            raise PermissionDenied("Solo la PMO o el gerente del proyecto configuran el tablero.")
+        entrada = TableroConfiguracionSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        columnas = datos.get("columnas")
+        resultado = configurar_tablero(
+            proyecto,
+            request.user,
+            tipo=datos.get("tipo"),
+            duracion_sprint_dias=datos.get("duracion_sprint_dias"),
+            horas_por_jornada=datos.get("horas_por_jornada"),
+            columnas=(
+                [
+                    {**c, "id": str(c["id"]) if c.get("id") else None}
+                    for c in columnas
+                ]
+                if columnas is not None
+                else None
+            ),
+        )
+        return Response(resultado)
+
+
+class TableroTarjetasView(_TableroBase):
+    """Tarjetas del tablero agrupadas por columna, con filtros rápidos."""
+
+    @extend_schema(
+        summary="Tarjetas del tablero de un proyecto, por columna",
+        parameters=[
+            OpenApiParameter("sprint", str, description="activo | backlog | todos | id"),
+            OpenApiParameter("responsable", str),
+            OpenApiParameter("epica", str),
+            OpenApiParameter("tipo", str),
+            OpenApiParameter("q", str),
+            OpenApiParameter("mis_tareas", bool),
+        ],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        parametros = request.query_params
+        filtros = {
+            "responsable": parametros.get("responsable"),
+            "epica": parametros.get("epica"),
+            "tipo": parametros.get("tipo"),
+            "q": parametros.get("q"),
+        }
+        if parametros.get("mis_tareas") in ("1", "true", "True"):
+            recurso = getattr(request.user, "recurso", None)
+            filtros["responsable"] = str(recurso.id) if recurso else SIN_RECURSO
+        alcance = self.filtrar_por_rol(Tarea.objects.filter(proyecto=proyecto, activo=True))
+        return Response(
+            armar_tablero(proyecto, alcance, sprint=parametros.get("sprint"), filtros=filtros)
+        )
