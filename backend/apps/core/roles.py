@@ -9,6 +9,9 @@ su `Proyecto` cuando no tiene un campo `proyecto` directo. La usan
 RUTA_A_PROYECTO = {
     "CompromisoSeguimiento": "seguimiento.proyecto",
     "DependenciaTarea": "tarea_origen.proyecto",
+    "RegistroTrabajo": "tarea.proyecto",
+    "ComentarioTarea": "tarea.proyecto",
+    "ColumnaTablero": "tablero.proyecto",
 }
 
 # Roles que ven todo (sin filtrar por alcance).

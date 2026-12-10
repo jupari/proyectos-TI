@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import GastoEjecutado, RegistroEjecucion
+from .models import GastoEjecutado, RegistroEjecucion, RegistroTrabajo
 from .services import (
     preparar_registro,
     validar_rango_proyecto,
@@ -136,3 +136,82 @@ class GastoEjecutadoSerializer(serializers.ModelSerializer):
         validar_rubro(instance)
         instance.save()
         return instance
+
+
+class RegistroTrabajoSerializer(serializers.ModelSerializer):
+    """Lectura de un «log work» del tablero (fase 17)."""
+
+    tarea_codigo = serializers.CharField(source="tarea.codigo", read_only=True)
+    tarea_nombre = serializers.CharField(source="tarea.nombre", read_only=True)
+    proyecto = serializers.UUIDField(source="tarea.proyecto_id", read_only=True)
+    proyecto_codigo = serializers.CharField(source="tarea.proyecto.codigo", read_only=True)
+    recurso_nombre = serializers.CharField(source="recurso.nombre", read_only=True)
+    estado_aprobacion = serializers.SerializerMethodField()
+    motivo_rechazo = serializers.SerializerMethodField()
+    editable = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RegistroTrabajo
+        fields = [
+            "id",
+            "tarea",
+            "tarea_codigo",
+            "tarea_nombre",
+            "proyecto",
+            "proyecto_codigo",
+            "recurso",
+            "recurso_nombre",
+            "fecha",
+            "horas",
+            "comentario",
+            "hora_inicio",
+            "origen",
+            "registro",
+            "estado_aprobacion",
+            "motivo_rechazo",
+            "editable",
+        ]
+        read_only_fields = fields
+
+    def get_estado_aprobacion(self, obj) -> str:
+        from .trabajo import estado_del_trabajo
+
+        return estado_del_trabajo(obj)
+
+    def get_motivo_rechazo(self, obj) -> str:
+        return obj.registro.motivo_rechazo if obj.registro_id else ""
+
+    def get_editable(self, obj) -> bool:
+        from .trabajo import trabajo_editable
+
+        return trabajo_editable(obj)
+
+
+class RegistroTrabajoEntradaSerializer(serializers.Serializer):
+    """Datos que envía el cliente al registrar tiempo. El recurso es opcional: quien tiene rol
+    RECURSO siempre registra a su nombre."""
+
+    tarea = serializers.UUIDField()
+    fecha = serializers.DateField()
+    horas = serializers.DecimalField(max_digits=5, decimal_places=2)
+    comentario = serializers.CharField(required=False, allow_blank=True, default="")
+    hora_inicio = serializers.TimeField(required=False, allow_null=True, default=None)
+    horas_restantes = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, allow_null=True, default=None
+    )
+    recurso = serializers.UUIDField(required=False, allow_null=True, default=None)
+
+
+class RegistroTrabajoCambioSerializer(serializers.Serializer):
+    horas = serializers.DecimalField(max_digits=5, decimal_places=2, required=False)
+    comentario = serializers.CharField(required=False, allow_blank=True)
+    hora_inicio = serializers.TimeField(required=False, allow_null=True)
+    horas_restantes = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False, allow_null=True
+    )
+
+
+class EnviarTrabajosSerializer(serializers.Serializer):
+    desde = serializers.DateField(required=False, allow_null=True)
+    hasta = serializers.DateField(required=False, allow_null=True)
+    proyecto = serializers.UUIDField(required=False, allow_null=True)

@@ -54,7 +54,16 @@ class PermisoTarea(BasePermission):
                 Q(pk=proyecto_id) & (Q(gerente=usuario) | Q(lider_tecnico=usuario))
             ).exists()
         if "RECURSO" in codigos:
-            return True
+            # Un recurso solo crea actividades en proyectos donde tiene una asignación activa.
+            proyecto_id = request.data.get("proyecto")
+            recurso = getattr(request.user, "recurso", None)
+            if not proyecto_id or recurso is None:
+                return True  # datos incompletos: el serializer lo rechaza
+            from apps.recursos.models import AsignacionRecurso
+
+            return AsignacionRecurso.objects.filter(
+                proyecto_id=proyecto_id, recurso=recurso, activo=True
+            ).exists()
         return False
 
     def has_object_permission(self, request, view, obj):

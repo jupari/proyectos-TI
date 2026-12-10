@@ -292,6 +292,25 @@ def rechazar(registro, motivo, usuario):
 def reabrir(registro, usuario):
     if registro.estado_aprobacion != EstadoAprobacion.APROBADO:
         raise ErrorConflicto("Solo se puede reabrir un registro aprobado.")
+    # Un día aprobado puede tener más tiempo abierto (fase 17); como solo puede haber un registro
+    # abierto por recurso, tarea y día, no se puede reabrir mientras exista otro.
+    otro_abierto = (
+        RegistroEjecucion.objects.filter(
+            recurso=registro.recurso,
+            proyecto=registro.proyecto,
+            tarea=registro.tarea,
+            periodicidad=registro.periodicidad,
+            periodo_inicio=registro.periodo_inicio,
+        )
+        .exclude(estado_aprobacion=EstadoAprobacion.APROBADO)
+        .exclude(pk=registro.pk)
+        .exists()
+    )
+    if otro_abierto:
+        raise ErrorConflicto(
+            "Ya hay otro registro abierto del mismo recurso, tarea y periodo. Apruébelo o "
+            "rechácelo antes de reabrir este."
+        )
 
     registro.estado_aprobacion = EstadoAprobacion.ENVIADO
     registro.aprobado_por = None

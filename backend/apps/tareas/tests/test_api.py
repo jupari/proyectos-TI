@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 from apps.core.choices import EstadoProyecto, EstadoTarea, TipoDependencia
 from apps.proyectos.tests.factories import ProyectoFactory
 from apps.recursos.tests.factories import AsignacionRecursoFactory, RecursoFactory
+from apps.tareas.models import Tarea
 from conftest import crear_usuario_con_rol
 
 from .factories import DependenciaTareaFactory, TareaFactory
@@ -78,9 +79,10 @@ def test_recurso_crea_tarea_asignandose_a_si_mismo(roles, cliente):
 
 def test_recurso_no_puede_crear_tarea_asignada_a_otro(roles, cliente):
     titular = crear_usuario_con_rol("RECURSO")
-    RecursoFactory(usuario=titular)
+    recurso = RecursoFactory(usuario=titular)
     otro_recurso = RecursoFactory()
     proyecto = ProyectoFactory()
+    AsignacionRecursoFactory(proyecto=proyecto, recurso=recurso)
     cliente.force_authenticate(user=titular)
 
     respuesta = cliente.post(
@@ -90,6 +92,20 @@ def test_recurso_no_puede_crear_tarea_asignada_a_otro(roles, cliente):
     )
 
     assert respuesta.status_code == 400
+
+
+def test_recurso_no_crea_tareas_en_un_proyecto_donde_no_esta_asignado(roles, cliente):
+    titular = crear_usuario_con_rol("RECURSO")
+    recurso = RecursoFactory(usuario=titular)
+    proyecto = ProyectoFactory()
+    cliente.force_authenticate(user=titular)
+
+    respuesta = cliente.post(
+        "/api/v1/tareas/", _datos_tarea(proyecto, responsable=str(recurso.id)), format="json"
+    )
+
+    assert respuesta.status_code == 403
+    assert not Tarea.objects.filter(proyecto=proyecto).exists()
 
 
 def test_recurso_no_puede_reasignar_el_responsable_a_otro(roles, cliente):

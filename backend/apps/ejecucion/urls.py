@@ -9,11 +9,13 @@ from .views import (
     IntegracionJiraProyectosView,
     PersonasJiraSinMapearView,
     RegistroEjecucionViewSet,
+    RegistroTrabajoViewSet,
     SimularImportacionTareasJiraView,
 )
 
 router = DefaultRouter()
 router.register("registros-ejecucion", RegistroEjecucionViewSet, basename="registro-ejecucion")
+router.register("registros-trabajo", RegistroTrabajoViewSet, basename="registro-trabajo")
 router.register("gastos-ejecutados", GastoEjecutadoViewSet, basename="gasto-ejecutado")
 
 urlpatterns = [

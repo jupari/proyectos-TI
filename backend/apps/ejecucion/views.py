@@ -5,24 +5,38 @@ from django.db.models import Q, Sum
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.choices import EstadoAprobacion
+from apps.core.choices import EstadoAprobacion, OrigenRegistro
 from apps.core.exceptions import ErrorConflicto
 from apps.core.mixins import MixinAlcancePorRol
 from apps.core.roles import codigos_roles_de, resolver_proyecto_de_instancia
 from apps.core.views import ViewSetBase
+from apps.recursos.models import Recurso
 from apps.tareas.importacion_jira import simular_importacion_tareas
 from apps.tareas.importar_jira import importar_tareas_jira
+from apps.tareas.models import Tarea
 
-from .filters import FiltroGastoEjecutado, FiltroRegistroEjecucion
+from .filters import FiltroGastoEjecutado, FiltroRegistroEjecucion, FiltroRegistroTrabajo
 from .integraciones.jira_tempo import ClienteJiraTempo
-from .models import ConfiguracionImportacionJira, GastoEjecutado, RegistroEjecucion
-from .serializers import GastoEjecutadoSerializer, RegistroEjecucionSerializer
+from .models import (
+    ConfiguracionImportacionJira,
+    GastoEjecutado,
+    RegistroEjecucion,
+    RegistroTrabajo,
+)
+from .serializers import (
+    EnviarTrabajosSerializer,
+    GastoEjecutadoSerializer,
+    RegistroEjecucionSerializer,
+    RegistroTrabajoCambioSerializer,
+    RegistroTrabajoEntradaSerializer,
+    RegistroTrabajoSerializer,
+)
 from .services import aprobar as aprobar_registro
 from .services import (
     aprobar_gasto,
@@ -36,6 +50,12 @@ from .services import (
 from .services import enviar as enviar_registro
 from .services import reabrir as reabrir_registro
 from .services import rechazar as rechazar_registro
+from .trabajo import (
+    actualizar_trabajo,
+    eliminar_trabajo,
+    enviar_pendientes,
+    registrar_trabajo,
+)
 
 VARIABLES_JIRA_REQUERIDAS = ("JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "TEMPO_API_TOKEN")
 
@@ -207,6 +227,11 @@ class RegistroEjecucionViewSet(MixinAlcancePorRol, ViewSetBase):
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
+        if instance.origen == OrigenRegistro.TABLERO:
+            raise ErrorConflicto(
+                "Este registro se arma con el tiempo registrado en las tareas: corríjalo "
+                "desde los registros de trabajo, no aquí."
+            )
         if instance.estado_aprobacion not in ESTADOS_EDITABLES:
             raise ErrorConflicto(
                 "El registro no está en borrador ni rechazado. Reabra el registro para "
@@ -636,3 +661,165 @@ class ImportarHorasJiraView(APIView):
             auto_aprobar=auto_aprobar if auto_aprobar is not None else None,
         )
         return Response(resumen)
+
+
+def _es_gestor_del_proyecto(usuario, proyecto):
+    return proyecto.gerente_id == usuario.id or proyecto.lider_tecnico_id == usuario.id
+
+
+class PermisoRegistroTrabajo(BasePermission):
+    """Lectura: cualquier usuario autenticado (el queryset ya acota el alcance). Escritura:
+    ADMIN y PMO sobre todo; LIDER sobre sus proyectos; RECURSO sobre su propio tiempo. Quien
+    puede registrar a nombre de quién se resuelve en `RegistroTrabajoViewSet.create`, porque
+    depende de la tarea enviada."""
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        return bool(codigos_roles_de(request.user) & {"ADMIN", "PMO", "LIDER", "RECURSO"})
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in SAFE_METHODS:
+            return True
+        usuario = request.user
+        codigos = codigos_roles_de(usuario)
+        if codigos & {"ADMIN", "PMO"}:
+            return True
+        if "LIDER" in codigos and _es_gestor_del_proyecto(usuario, obj.tarea.proyecto):
+            return True
+        if "RECURSO" in codigos:
+            recurso = getattr(usuario, "recurso", None)
+            return recurso is not None and obj.recurso_id == recurso.id
+        return False
+
+
+class RegistroTrabajoViewSet(MixinAlcancePorRol, ViewSetBase):
+    """Tiempo registrado sobre las tareas («log work», fase 17). Se consolida en un registro de
+    ejecución diario que sigue el flujo normal de aprobación."""
+
+    serializer_lectura_class = RegistroTrabajoSerializer
+    serializer_escritura_class = RegistroTrabajoSerializer
+    permission_classes = [PermisoRegistroTrabajo]
+    filterset_class = FiltroRegistroTrabajo
+    ordering_fields = ["fecha", "horas", "creado_en"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        queryset = RegistroTrabajo.objects.filter(activo=True).select_related(
+            "tarea", "tarea__proyecto", "recurso", "registro"
+        )
+        queryset = self.filtrar_por_rol(queryset)
+        codigos = codigos_roles_de(self.request.user)
+        if "RECURSO" in codigos and not codigos & {"ADMIN", "PMO", "LIDER", "CONSULTA"}:
+            # Un recurso ve su propio tiempo, no el de sus compañeros de proyecto.
+            recurso = getattr(self.request.user, "recurso", None)
+            queryset = queryset.filter(recurso=recurso) if recurso else queryset.none()
+        return queryset
+
+    def _resolver_recurso(self, request, tarea, recurso_id):
+        usuario = request.user
+        codigos = codigos_roles_de(usuario)
+        propio = getattr(usuario, "recurso", None)
+
+        gestiona = bool(codigos & {"ADMIN", "PMO"}) or (
+            "LIDER" in codigos and _es_gestor_del_proyecto(usuario, tarea.proyecto)
+        )
+        if gestiona:
+            if recurso_id:
+                recurso = Recurso.objects.filter(pk=recurso_id, activo=True).first()
+                if recurso is None:
+                    raise ValidationError({"recurso": ["El recurso no existe."]})
+                return recurso
+            if propio is None:
+                raise ValidationError({"recurso": ["Indique el recurso al que se le registra."]})
+            return propio
+
+        if "RECURSO" in codigos:
+            if propio is None:
+                raise PermissionDenied("Su usuario no tiene un recurso asociado.")
+            if recurso_id and str(recurso_id) != str(propio.id):
+                raise PermissionDenied("Solo puede registrar tiempo a su propio nombre.")
+            if tarea.responsable_id != propio.id:
+                raise PermissionDenied(
+                    "Solo puede registrar tiempo en tareas donde usted es el responsable."
+                )
+            return propio
+        raise PermissionDenied("No tiene permiso para registrar tiempo en esta tarea.")
+
+    @extend_schema(
+        request=RegistroTrabajoEntradaSerializer,
+        responses={201: RegistroTrabajoSerializer},
+        summary="Registra tiempo sobre una tarea",
+    )
+    def create(self, request, *args, **kwargs):
+        entrada = RegistroTrabajoEntradaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        tarea = (
+            Tarea.objects.select_related("proyecto").filter(pk=datos["tarea"], activo=True).first()
+        )
+        if tarea is None:
+            raise ValidationError({"tarea": ["La tarea no existe."]})
+        recurso = self._resolver_recurso(request, tarea, datos["recurso"])
+        trabajo, advertencias = registrar_trabajo(
+            tarea,
+            recurso,
+            datos["fecha"],
+            datos["horas"],
+            request.user,
+            comentario=datos["comentario"],
+            hora_inicio=datos["hora_inicio"],
+            horas_restantes=datos["horas_restantes"],
+        )
+        respuesta = dict(RegistroTrabajoSerializer(trabajo).data)
+        respuesta["advertencias"] = advertencias
+        return Response(respuesta, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        request=RegistroTrabajoCambioSerializer,
+        responses={200: RegistroTrabajoSerializer},
+        summary="Cambia horas, comentario u hora de inicio de un tiempo aún abierto",
+    )
+    def partial_update(self, request, *args, **kwargs):
+        trabajo = self.get_object()
+        entrada = RegistroTrabajoCambioSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        trabajo, advertencias = actualizar_trabajo(
+            trabajo,
+            request.user,
+            horas=datos.get("horas"),
+            comentario=datos.get("comentario"),
+            hora_inicio=datos.get("hora_inicio"),
+            cambiar_hora_inicio="hora_inicio" in datos,
+            horas_restantes=datos.get("horas_restantes"),
+        )
+        respuesta = dict(RegistroTrabajoSerializer(trabajo).data)
+        respuesta["advertencias"] = advertencias
+        return Response(respuesta)
+
+    def perform_destroy(self, instance):
+        eliminar_trabajo(instance, self.request.user)
+
+    @extend_schema(
+        request=EnviarTrabajosSerializer,
+        summary="Envía a aprobación el tiempo abierto del recurso (por fechas y proyecto)",
+    )
+    @action(detail=False, methods=["post"], url_path="enviar")
+    def enviar(self, request):
+        entrada = EnviarTrabajosSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        recurso = getattr(request.user, "recurso", None)
+        if recurso is None:
+            raise ValidationError({"recurso": ["Su usuario no tiene un recurso asociado."]})
+        enviados = enviar_pendientes(
+            recurso,
+            request.user,
+            desde=datos.get("desde"),
+            hasta=datos.get("hasta"),
+            proyecto=datos.get("proyecto"),
+        )
+        return Response({"enviados": len(enviados), "registros": [str(r.id) for r in enviados]})

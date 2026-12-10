@@ -235,6 +235,18 @@ primer entregable usable llega en la fase 4.
 Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al terminar la fase 4
 (mínimo usable) y luego por fases.
 
+## Avance
+
+- **Fase 1 (hecha):** modelos y migraciones; tablero Kanban con columnas por defecto para
+  proyectos nuevos y existentes.
+- **Fase 2 (hecha):** `apps/ejecucion/trabajo.py` (consolidación del tiempo en el registro
+  diario) y la API `registros-trabajo/` (crear, cambiar, eliminar y `enviar`). Reglas aplicadas:
+  el tiempo nuevo se suma al consolidado abierto; un día aprobado recibe más tiempo en otro
+  consolidado; un día enviado a aprobación no admite cambios hasta que se resuelva; los
+  consolidados del tablero no se editan por la API de registros de ejecución; un registro manual
+  que cubre el día bloquea y lo importado de Jira solo advierte. Un recurso solo crea
+  actividades en proyectos donde tiene una asignación activa.
+
 ## Decisiones tomadas
 
 1. **Días ya aprobados**: se puede registrar más tiempo; genera un consolidado adicional que se
