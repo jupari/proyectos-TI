@@ -1,0 +1,175 @@
+<article class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta" aria-label="Tiempo trabajado por día">
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h3 class="text-base font-bold text-neutro-900">Tiempo trabajado por día</h3>
+      <p class="text-xs text-neutro-500">
+        Horas de cada recurso y las actividades en que las usó: tablero, Jira/Tempo y cargas manuales.
+        @if (datos() && !datos()!.puede_filtrar_recurso) {
+          Aquí solo ve su propio tiempo.
+        }
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-1" role="group" aria-label="Rangos rápidos">
+      @for (r of [['7', '7 días'], ['14', '14 días'], ['30', '30 días'], ['mes', 'Este mes']]; track r[0]) {
+        <button
+          type="button"
+          class="rounded-md border border-neutro-200 px-2.5 py-1 text-xs font-medium text-neutro-700 hover:bg-neutro-50"
+          (click)="rapido($any(r[0]))"
+        >
+          {{ r[1] }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <div class="mt-3 flex flex-wrap items-end gap-3">
+    <div class="w-44">
+      <app-datepicker etiqueta="Desde" [maximo]="hoy" [ngModel]="desde()" (ngModelChange)="desde.set($event)" name="tiempoDesde" />
+    </div>
+    <div class="w-44">
+      <app-datepicker etiqueta="Hasta" [maximo]="hoy" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)" name="tiempoHasta" />
+    </div>
+    @if (datos()?.puede_filtrar_recurso) {
+      <div class="w-56">
+        <span class="mb-1 block text-xs font-medium text-neutro-700">Recurso</span>
+        <app-select
+          [opciones]="opcionesRecurso()"
+          [ngModel]="recurso()"
+          (ngModelChange)="elegirRecurso($event)"
+          name="tiempoRecurso"
+        />
+      </div>
+    }
+    <button
+      type="button"
+      class="rounded-md bg-boton px-3 py-2 text-sm font-semibold text-white hover:bg-boton-hover disabled:opacity-50"
+      [disabled]="!!errorRango() || carga() === 'cargando'"
+      (click)="cargar()"
+    >
+      Aplicar
+    </button>
+  </div>
+  @if (errorRango()) {
+    <p class="mt-2 text-xs text-peligro" role="alert">{{ errorRango() }}</p>
+  }
+
+  @if (carga() === 'cargando' && !datos()) {
+    <p class="mt-4 text-sm text-neutro-500">Cargando…</p>
+  } @else if (carga() === 'error') {
+    <p class="mt-4 rounded-md bg-peligro/10 px-3 py-2 text-sm text-peligro" role="alert">
+      No se pudo cargar el tiempo trabajado. Pruebe «Aplicar» de nuevo.
+    </p>
+  } @else if (datos(); as d) {
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+      <div class="rounded-md border border-neutro-100 px-3 py-2">
+        <p class="text-xs text-neutro-500">Horas en el rango</p>
+        <p class="text-2xl font-semibold tabular-nums text-neutro-900">{{ d.total_horas | horas }}</p>
+      </div>
+      <div class="rounded-md border border-neutro-100 px-3 py-2">
+        <p class="text-xs text-neutro-500">Días con horas</p>
+        <p class="text-2xl font-semibold tabular-nums text-neutro-900">{{ d.dias_con_horas }}</p>
+      </div>
+      <div class="rounded-md border border-neutro-100 px-3 py-2">
+        <p class="text-xs text-neutro-500">{{ d.por_recurso.length === 1 ? 'Recurso' : 'Recursos' }}</p>
+        <p class="text-2xl font-semibold tabular-nums text-neutro-900">{{ d.por_recurso.length }}</p>
+      </div>
+    </div>
+
+    @if (d.por_recurso.length > 1) {
+      <div class="mt-4">
+        <h4 class="text-sm font-semibold text-neutro-800">Total por recurso</h4>
+        <ul class="mt-2 flex flex-col gap-1.5">
+          @for (r of d.por_recurso; track r.recurso_id) {
+            <li class="grid grid-cols-[10rem_1fr_9rem] items-center gap-3 text-sm">
+              <span class="truncate text-neutro-700">{{ r.recurso_nombre }}</span>
+              <span class="h-2 rounded-full bg-neutro-100" aria-hidden="true">
+                <span class="block h-2 rounded-full bg-primario-500" [style.width.%]="porcentajeDe(r.horas, maximoRecurso())"></span>
+              </span>
+              <span class="text-right tabular-nums text-neutro-900">
+                <strong>{{ r.horas | horas }}</strong>
+                <span class="text-xs text-neutro-500"> · {{ r.dias }} {{ r.dias === 1 ? 'día' : 'días' }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (d.dias.length === 0) {
+      <p class="mt-4 rounded-md border border-dashed border-neutro-200 px-3 py-6 text-center text-sm text-neutro-500">
+        No hay horas registradas en este rango{{ recurso() ? ' para ese recurso' : '' }}.
+      </p>
+    } @else {
+      <ol class="mt-4 flex flex-col gap-3">
+        @for (dia of d.dias; track dia.fecha) {
+          <li class="rounded-md border border-neutro-200">
+            <div class="flex items-center justify-between gap-3 border-b border-neutro-100 bg-neutro-50 px-3 py-2">
+              <h4 class="text-sm font-semibold capitalize text-neutro-900">{{ etiquetaDia(dia.fecha) }}</h4>
+              <span class="text-sm font-semibold tabular-nums text-neutro-900">{{ dia.horas | horas }}</span>
+            </div>
+            <div class="divide-y divide-neutro-100">
+              @for (p of dia.recursos; track p.recurso_id) {
+                <div class="px-3 py-2">
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="text-sm font-medium text-neutro-800">{{ p.recurso_nombre }}</span>
+                    <span class="text-sm tabular-nums text-neutro-700">{{ p.horas | horas }}</span>
+                  </div>
+                  <ul class="mt-1.5 flex flex-col gap-1">
+                    @for (a of p.actividades; track $index) {
+                      <li class="grid grid-cols-[1fr_auto] items-start gap-3 rounded-md bg-neutro-50/60 px-2.5 py-1.5 text-sm">
+                        <div class="min-w-0">
+                          <p class="text-neutro-800">
+                            @if (a.tarea_codigo) {
+                              <span class="font-mono text-xs text-neutro-500">{{ a.tarea_codigo }}</span>
+                            }
+                            {{ a.tarea_nombre }}
+                          </p>
+                          @if (a.comentario) {
+                            <p class="text-xs text-neutro-600">{{ a.comentario }}</p>
+                          }
+                          <p class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutro-500">
+                            <span class="rounded bg-neutro-100 px-1.5 py-0.5">{{ a.origen_etiqueta }}</span>
+                            @if (a.hora_inicio) {
+                              <span>desde las {{ a.hora_inicio }}</span>
+                            }
+                            @if (a.estado_aprobacion) {
+                              <app-badge [valor]="a.estado_aprobacion" [etiqueta]="etiquetaAprobacion[a.estado_aprobacion] ?? a.estado_aprobacion" />
+                            }
+                          </p>
+                        </div>
+                        <span class="font-semibold tabular-nums text-neutro-900">{{ a.horas | horas }}</span>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+
+    @if (d.periodos.length > 0) {
+      <div class="mt-4 rounded-md border border-alerta/30 bg-alerta/10 px-3 py-2">
+        <h4 class="text-sm font-semibold text-neutro-800">Horas de periodos completos</h4>
+        <p class="text-xs text-neutro-600">
+          Se cargaron por semana o por mes, así que no se pueden repartir por día y no están en los totales de arriba.
+        </p>
+        <ul class="mt-2 flex flex-col gap-1">
+          @for (p of d.periodos; track $index) {
+            <li class="flex items-center justify-between gap-3 text-sm">
+              <span class="min-w-0 truncate text-neutro-700">
+                {{ p.recurso_nombre }} · {{ p.periodicidad === 'SEMANAL' ? 'semana' : 'mes' }}
+                {{ p.periodo_inicio }} → {{ p.periodo_fin }}
+                @if (p.tarea_codigo) {
+                  · {{ p.tarea_codigo }}
+                }
+              </span>
+              <span class="shrink-0 font-semibold tabular-nums text-neutro-900">{{ p.horas | horas }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  }
+</article>

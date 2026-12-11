@@ -25,6 +25,7 @@ import {
   TableroTarjetas,
   TiempoCiclo,
   TiempoMedido,
+  TiempoTrabajado,
   Velocidad,
 } from './tablero-agil.model';
 
@@ -79,6 +80,15 @@ export class TableroAgilService {
 
   burndown(sprint: string): Observable<BurndownSprint> {
     return this.http.get<BurndownSprint>(`${this.base}/sprints/${sprint}/burndown/`);
+  }
+
+  tiempoTrabajado(
+    proyecto: string,
+    filtro: { desde: string; hasta: string; recurso?: string },
+  ): Observable<TiempoTrabajado> {
+    const params: Record<string, string> = { desde: filtro.desde, hasta: filtro.hasta };
+    if (filtro.recurso) params['recurso'] = filtro.recurso;
+    return this.http.get<TiempoTrabajado>(`${this.base}/proyectos/${proyecto}/tiempo-trabajado/`, { params });
   }
 
   velocidad(proyecto: string): Observable<Velocidad> {

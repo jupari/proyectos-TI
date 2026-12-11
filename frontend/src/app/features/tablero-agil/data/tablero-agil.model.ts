@@ -277,3 +277,58 @@ export interface TiempoMedido {
   horas: number;
   recortado: boolean;
 }
+
+/** Una actividad (tiempo sobre una tarea) dentro de un día de un recurso. */
+export interface ActividadTiempo {
+  tarea_id: string | null;
+  tarea_codigo: string;
+  tarea_nombre: string;
+  horas: number;
+  comentario: string;
+  origen: string;
+  origen_etiqueta: string;
+  estado_aprobacion: string | null;
+  hora_inicio: string | null;
+}
+
+export interface PersonaDia {
+  recurso_id: string;
+  recurso_nombre: string;
+  horas: number;
+  actividades: ActividadTiempo[];
+}
+
+export interface DiaTrabajado {
+  fecha: string;
+  horas: number;
+  recursos: PersonaDia[];
+}
+
+export interface TotalRecurso {
+  recurso_id: string;
+  recurso_nombre: string;
+  horas: number;
+  dias: number;
+}
+
+/** Horas semanales o mensuales: no se pueden repartir por día, así que se listan aparte. */
+export interface PeriodoTrabajado extends ActividadTiempo {
+  recurso_id: string;
+  recurso_nombre: string;
+  periodicidad: string;
+  periodo_inicio: string;
+  periodo_fin: string;
+}
+
+export interface TiempoTrabajado {
+  desde: string;
+  hasta: string;
+  total_horas: number;
+  dias_con_horas: number;
+  dias: DiaTrabajado[];
+  por_recurso: TotalRecurso[];
+  periodos: PeriodoTrabajado[];
+  puede_filtrar_recurso: boolean;
+  recurso_aplicado: string | null;
+  recursos: { id: string; nombre: string }[];
+}

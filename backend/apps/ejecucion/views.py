@@ -5,7 +5,7 @@ from django.db.models import BooleanField, Case, Exists, OuterRef, Prefetch, Q, 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from apps.core.choices import EstadoAprobacion, OrigenRegistro
 from apps.core.exceptions import ErrorConflicto
 from apps.core.mixins import MixinAlcancePorRol
-from apps.core.roles import codigos_roles_de, resolver_proyecto_de_instancia
+from apps.core.roles import ROLES_ALCANCE_TOTAL, codigos_roles_de, resolver_proyecto_de_instancia
 from apps.core.views import ViewSetBase
 from apps.recursos.models import Recurso
 from apps.tareas.importacion_jira import simular_importacion_tareas
@@ -22,6 +22,7 @@ from apps.tareas.importar_jira import importar_tareas_jira
 from apps.tareas.models import Tarea
 
 from . import cronometro as servicio_cronometro
+from . import reporte_tiempo as servicio_reporte_tiempo
 from .filters import FiltroGastoEjecutado, FiltroRegistroEjecucion, FiltroRegistroTrabajo
 from .integraciones.jira_tempo import ClienteJiraTempo
 from .models import (
@@ -921,3 +922,55 @@ class CronometroDetenerView(APIView):
     def post(self, request):
         recurso = servicio_cronometro.exigir_recurso(request.user)
         return Response(servicio_cronometro.detener(recurso))
+
+
+class TiempoTrabajadoView(MixinAlcancePorRol, APIView):
+    """Horas trabajadas por día y recurso, con las actividades de cada día (pestaña «Métricas»).
+
+    Quien gestiona el proyecto (ADMIN, PMO, CONSULTA, el gerente o el líder técnico) ve a todo el
+    equipo y puede filtrar por recurso. Un RECURSO solo ve su propio tiempo, aunque pida otro."""
+
+    @extend_schema(
+        summary="Tiempo trabajado por día y actividad de un proyecto",
+        parameters=[
+            OpenApiParameter("desde", str, OpenApiParameter.QUERY, description="AAAA-MM-DD."),
+            OpenApiParameter("hasta", str, OpenApiParameter.QUERY, description="AAAA-MM-DD."),
+            OpenApiParameter("recurso", str, OpenApiParameter.QUERY, description="Id de recurso."),
+        ],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request, proyecto_id):
+        from apps.proyectos.models import Proyecto
+
+        proyecto = self.filtrar_por_rol(
+            Proyecto.objects.filter(pk=proyecto_id, activo=True)
+        ).first()
+        if proyecto is None:
+            raise NotFound("El proyecto no existe.")
+
+        usuario = request.user
+        codigos = codigos_roles_de(usuario)
+        ve_todo = bool(codigos & ROLES_ALCANCE_TOTAL) or _es_gestor_del_proyecto(usuario, proyecto)
+        desde, hasta = servicio_reporte_tiempo.interpretar_rango(
+            request.query_params.get("desde"),
+            request.query_params.get("hasta"),
+            datetime.date.today(),
+        )
+
+        if ve_todo:
+            recurso_id = request.query_params.get("recurso") or None
+            if recurso_id and not Recurso.objects.filter(pk=recurso_id).exists():
+                raise ValidationError({"recurso": ["El recurso no existe."]})
+            recursos = servicio_reporte_tiempo.recursos_del_rango(proyecto, desde, hasta)
+        else:
+            propio = getattr(usuario, "recurso", None)
+            if propio is None:
+                raise PermissionDenied("Su usuario no tiene un recurso asociado.")
+            recurso_id = str(propio.id)
+            recursos = [{"id": recurso_id, "nombre": propio.nombre}]
+
+        datos = servicio_reporte_tiempo.reporte(proyecto, desde, hasta, recurso_id=recurso_id)
+        datos["puede_filtrar_recurso"] = ve_todo
+        datos["recurso_aplicado"] = recurso_id
+        datos["recursos"] = recursos
+        return Response(datos)

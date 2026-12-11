@@ -13,6 +13,7 @@ from .views import (
     RegistroEjecucionViewSet,
     RegistroTrabajoViewSet,
     SimularImportacionTareasJiraView,
+    TiempoTrabajadoView,
 )
 
 router = DefaultRouter()
@@ -22,6 +23,11 @@ router.register("gastos-ejecutados", GastoEjecutadoViewSet, basename="gasto-ejec
 
 urlpatterns = [
     path("cronometro/", CronometroView.as_view(), name="cronometro"),
+    path(
+        "proyectos/<uuid:proyecto_id>/tiempo-trabajado/",
+        TiempoTrabajadoView.as_view(),
+        name="tiempo-trabajado",
+    ),
     path("cronometro/detener/", CronometroDetenerView.as_view(), name="cronometro-detener"),
     path(
         "integraciones/jira/proyectos/",

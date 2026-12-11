@@ -9,6 +9,7 @@ import { colorTema } from '../../../shared/ui/grafico/colores-tema';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { BurndownSprint, FlujoAcumulado, TiempoCiclo, Velocidad } from '../data/tablero-agil.model';
 import { TableroAgilService } from '../data/tablero-agil.service';
+import { TiempoTrabajadoPanel } from '../tiempo-trabajado/tiempo-trabajado';
 import {
   ORDEN_FLUJO,
   alcanceCrecio,
@@ -30,7 +31,7 @@ type Carga = 'cargando' | 'listo' | 'error';
   selector: 'app-metricas-tablero',
   templateUrl: './metricas.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FechaCortaPipe, FormsModule, Grafico, Select],
+  imports: [FechaCortaPipe, FormsModule, Grafico, Select, TiempoTrabajadoPanel],
 })
 export class MetricasTablero {
   private readonly servicio = inject(TableroAgilService);
