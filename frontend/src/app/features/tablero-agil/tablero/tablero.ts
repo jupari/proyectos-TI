@@ -9,6 +9,7 @@ import {
   Prioridad,
   TipoTarea,
 } from '../../../core/models';
+import { ConfirmacionService } from '../../../core/ui/confirmacion.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { FechaCortaPipe } from '../../../shared/pipes';
 import { Boton } from '../../../shared/ui/boton/boton';
@@ -17,7 +18,8 @@ import { Modal } from '../../../shared/ui/modal/modal';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { Textarea } from '../../../shared/ui/textarea/textarea';
 import { hoyIso } from '../../proyectos/detalle/linea-tiempo/linea-tiempo.utils';
-import { ColumnaTarjetas, ConfiguracionTablero, Tarjeta } from '../data/tablero-agil.model';
+import { ColumnaTarjetas, ConfiguracionTablero, Tarjeta, TiempoMedido } from '../data/tablero-agil.model';
+import { CronometroService } from '../data/cronometro.service';
 import { TableroAgilService } from '../data/tablero-agil.service';
 import { NuevaActividad } from '../nueva-actividad/nueva-actividad';
 import { PanelTarea } from '../panel-tarea/panel-tarea';
@@ -26,6 +28,7 @@ import {
   diasRestantes,
   excedeEstimacion,
   formatearDuracion,
+  formatoReloj,
   iniciales,
   mensajeDeError,
   moverEnColumnas,
@@ -64,6 +67,8 @@ const COLOR_COLUMNA: Record<EstadoTarea, string> = {
 export class TableroAgil {
   private readonly servicio = inject(TableroAgilService);
   private readonly toast = inject(ToastService);
+  protected readonly cronometro = inject(CronometroService);
+  private readonly confirmacion = inject(ConfirmacionService);
 
   readonly proyectoId = input.required<string>();
   /** Si es verdadero el tablero abre mostrando solo las tareas del usuario. */
@@ -88,6 +93,9 @@ export class TableroAgil {
   protected readonly guardando = signal<string | null>(null);
 
   protected readonly tarjetaTiempo = signal<Tarjeta | null>(null);
+  /** Si el tiempo viene del cronómetro, lo medido; el formulario se precarga con eso. */
+  protected readonly tiempoMedido = signal<TiempoMedido | null>(null);
+  protected readonly cronometroOcupado = signal(false);
   protected readonly tareaPanel = signal<string | null>(null);
   protected readonly refrescoPanel = signal(0);
   protected readonly nuevaAbierta = signal(false);
@@ -156,6 +164,7 @@ export class TableroAgil {
   private soloMiasAplicado = false;
 
   constructor() {
+    this.cronometro.cargar();
     effect(() => {
       // El valor inicial del filtro «solo mis tareas» se aplica una vez por tablero.
       const inicial = this.soloMiasInicial();
@@ -313,8 +322,13 @@ export class TableroAgil {
 
   // --- Registro de tiempo y actividades -----------------------------------------------------
 
-  protected tiempoRegistrado(): void {
+  protected cerrarTiempo(): void {
     this.tarjetaTiempo.set(null);
+    this.tiempoMedido.set(null);
+  }
+
+  protected tiempoRegistrado(): void {
+    this.cerrarTiempo();
     this.refrescoPanel.update((n) => n + 1);
     this.recargar();
   }
@@ -323,6 +337,66 @@ export class TableroAgil {
   protected registrarDesdePanel(tareaId: string): void {
     const tarjeta = this.todasLasTarjetas().find((t) => t.id === tareaId);
     if (tarjeta) this.tarjetaTiempo.set(tarjeta);
+  }
+
+  // --- Cronómetro ------------------------------------------------------------------------
+
+  protected puedeCronometrar(t: Tarjeta): boolean {
+    const mia = this.miRecurso();
+    return !!mia && t.responsable === mia && t.estado !== 'CANCELADA';
+  }
+
+  protected iniciarCronometro(t: Tarjeta): void {
+    this.cronometroOcupado.set(true);
+    this.cronometro.iniciar(t.id).subscribe({
+      next: () => this.cronometroOcupado.set(false),
+      error: (respuesta) => {
+        this.cronometroOcupado.set(false);
+        this.toast.mostrar({ tipo: 'error', mensaje: mensajeDeError(respuesta, 'No se pudo iniciar el cronómetro.') });
+      },
+    });
+  }
+
+  /** Detiene el cronómetro y abre el registro de tiempo con lo medido. */
+  protected detenerCronometro(): void {
+    this.cronometroOcupado.set(true);
+    this.cronometro.detener().subscribe({
+      next: (medido) => {
+        this.cronometroOcupado.set(false);
+        // La tarjeta puede no estar en este tablero (otro proyecto): basta con lo que muestra el formulario.
+        const tarjeta =
+          this.todasLasTarjetas().find((x) => x.id === medido.tarea) ??
+          ({ id: medido.tarea, codigo: medido.tarea_codigo, nombre: medido.tarea_nombre } as Tarjeta);
+        this.tiempoMedido.set(medido);
+        this.tarjetaTiempo.set(tarjeta);
+      },
+      error: (respuesta) => {
+        this.cronometroOcupado.set(false);
+        this.cronometro.cargar(true);
+        this.toast.mostrar({ tipo: 'error', mensaje: mensajeDeError(respuesta, 'No se pudo detener el cronómetro.') });
+      },
+    });
+  }
+
+  protected async descartarCronometro(): Promise<void> {
+    const confirmado = await this.confirmacion.confirmar({
+      titulo: 'Descartar el cronómetro',
+      mensaje: 'Se perderá el tiempo medido y no se registrará nada.',
+      textoConfirmar: 'Descartar',
+    });
+    if (!confirmado) return;
+    this.cronometroOcupado.set(true);
+    this.cronometro.descartar().subscribe({
+      next: () => this.cronometroOcupado.set(false),
+      error: (respuesta) => {
+        this.cronometroOcupado.set(false);
+        this.toast.mostrar({ tipo: 'error', mensaje: mensajeDeError(respuesta, 'No se pudo descartar el cronómetro.') });
+      },
+    });
+  }
+
+  protected relojTexto(): string {
+    return formatoReloj(this.cronometro.segundos());
   }
 
   protected actividadCreada(): void {

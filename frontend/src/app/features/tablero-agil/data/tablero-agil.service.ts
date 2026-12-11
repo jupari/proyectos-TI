@@ -10,6 +10,7 @@ import {
   BurndownSprint,
   CambioTablero,
   ComentarioTarea,
+  CronometroActivo,
   ConfiguracionTablero,
   FiltrosTablero,
   FlujoAcumulado,
@@ -23,6 +24,7 @@ import {
   Tarjeta,
   TableroTarjetas,
   TiempoCiclo,
+  TiempoMedido,
   Velocidad,
 } from './tablero-agil.model';
 
@@ -93,6 +95,22 @@ export class TableroAgilService {
     return this.http.get<TiempoCiclo>(`${this.base}/proyectos/${proyecto}/tiempo-ciclo/`, {
       params: { dias },
     });
+  }
+
+  cronometro(): Observable<{ cronometro: CronometroActivo | null }> {
+    return this.http.get<{ cronometro: CronometroActivo | null }>(`${this.base}/cronometro/`);
+  }
+
+  iniciarCronometro(tarea: string): Observable<{ cronometro: CronometroActivo }> {
+    return this.http.post<{ cronometro: CronometroActivo }>(`${this.base}/cronometro/`, { tarea });
+  }
+
+  detenerCronometro(): Observable<TiempoMedido> {
+    return this.http.post<TiempoMedido>(`${this.base}/cronometro/detener/`, {});
+  }
+
+  descartarCronometro(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/cronometro/`);
   }
 
   crearSprint(proyecto: string, cuerpo: SprintEntrada): Observable<Sprint> {

@@ -8,7 +8,7 @@ import { Input } from '../../../shared/ui/input/input';
 import { Modal } from '../../../shared/ui/modal/modal';
 import { Textarea } from '../../../shared/ui/textarea/textarea';
 import { hoyIso } from '../../proyectos/detalle/linea-tiempo/linea-tiempo.utils';
-import { Tarjeta } from '../data/tablero-agil.model';
+import { Tarjeta, TiempoMedido } from '../data/tablero-agil.model';
 import { TableroAgilService } from '../data/tablero-agil.service';
 import { formatearDuracion, mensajeDeError, parsearDuracion } from '../tablero-agil.utils';
 
@@ -25,6 +25,8 @@ export class RegistrarTiempo {
   private readonly toast = inject(ToastService);
 
   readonly tarjeta = input<Tarjeta | null>(null);
+  /** Tiempo medido con el cronómetro: precarga el formulario y marca el registro como tal. */
+  readonly medido = input<TiempoMedido | null>(null);
   readonly horasPorJornada = input(8);
   readonly cerrar = output<void>();
   readonly registrado = output<void>();
@@ -60,8 +62,9 @@ export class RegistrarTiempo {
     effect(() => {
       // Cada vez que se abre sobre otra tarjeta, el formulario empieza limpio.
       this.tarjeta();
-      this.tiempo.set('');
-      this.fecha.set(this.hoy);
+      const medido = this.medido();
+      this.tiempo.set(medido ? formatearDuracion(medido.horas) : '');
+      this.fecha.set(medido?.fecha ?? this.hoy);
       this.comentario.set('');
       this.restante.set('');
       this.errorServidor.set('');
@@ -84,6 +87,8 @@ export class RegistrarTiempo {
         horas,
         comentario: this.comentario().trim(),
         horas_restantes: this.horasRestantes(),
+        hora_inicio: this.medido()?.hora_inicio ?? null,
+        origen: this.medido() ? 'CRONOMETRO' : 'TABLERO',
       })
       .subscribe({
         next: (trabajo) => {

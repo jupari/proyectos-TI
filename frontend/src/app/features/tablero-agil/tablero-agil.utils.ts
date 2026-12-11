@@ -189,3 +189,12 @@ export function moverColumna(columnas: ColumnaEdicion[], indice: number, delta: 
   [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
   return copia;
 }
+
+/** Segundos como reloj: «0:05:07» o «1:30:00». Un valor negativo o inválido se toma como cero. */
+export function formatoReloj(segundos: number): string {
+  const total = Math.max(Math.floor(Number.isFinite(segundos) ? segundos : 0), 0);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}

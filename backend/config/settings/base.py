@@ -180,6 +180,7 @@ SPECTACULAR_SETTINGS = {
         "TipoTareaEnum": "apps.core.choices.TipoTarea",
         "TipoDependenciaEnum": "apps.core.choices.TipoDependencia",
         "SemaforoCalculadoEnum": "apps.core.choices.Semaforo",
+        "OrigenTrabajoEnum": "apps.core.choices.OrigenTrabajo",
     },
 }
 

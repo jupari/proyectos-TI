@@ -134,6 +134,24 @@ class RegistroTrabajo(ModeloBase):
         return f"{self.recurso.nombre} — {self.tarea.codigo} {self.fecha} ({self.horas} h)"
 
 
+class CronometroTrabajo(ModeloBase):
+    """Cronómetro en marcha de un recurso sobre una tarea (fase 17, fase 10).
+
+    Hay uno solo por recurso. Vive en el servidor para que sobreviva a recargar la página o
+    cambiar de equipo; al detenerlo se borra y el tiempo medido pasa al formulario de registro."""
+
+    recurso = models.OneToOneField(Recurso, on_delete=models.CASCADE, related_name="cronometro")
+    tarea = models.ForeignKey(Tarea, on_delete=models.CASCADE, related_name="cronometros")
+    iniciado_en = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "cronómetro de trabajo"
+        verbose_name_plural = "cronómetros de trabajo"
+
+    def __str__(self):
+        return f"{self.recurso.nombre} — {self.tarea.codigo} desde {self.iniciado_en:%H:%M}"
+
+
 class GastoEjecutado(ModeloBase):
     proyecto = models.ForeignKey(
         Proyecto, on_delete=models.CASCADE, related_name="gastos_ejecutados"

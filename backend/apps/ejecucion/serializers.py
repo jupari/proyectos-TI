@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.core.choices import OrigenTrabajo
+
 from .models import GastoEjecutado, RegistroEjecucion, RegistroTrabajo
 from .services import (
     preparar_registro,
@@ -225,6 +227,7 @@ class RegistroTrabajoEntradaSerializer(serializers.Serializer):
         max_digits=10, decimal_places=2, required=False, allow_null=True, default=None
     )
     recurso = serializers.UUIDField(required=False, allow_null=True, default=None)
+    origen = serializers.ChoiceField(choices=OrigenTrabajo.choices, default=OrigenTrabajo.TABLERO)
 
 
 class RegistroTrabajoCambioSerializer(serializers.Serializer):

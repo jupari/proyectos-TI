@@ -3,6 +3,8 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     ConfiguracionImportacionJiraView,
+    CronometroDetenerView,
+    CronometroView,
     GastoEjecutadoViewSet,
     ImportarHorasJiraView,
     ImportarTareasJiraView,
@@ -19,6 +21,8 @@ router.register("registros-trabajo", RegistroTrabajoViewSet, basename="registro-
 router.register("gastos-ejecutados", GastoEjecutadoViewSet, basename="gasto-ejecutado")
 
 urlpatterns = [
+    path("cronometro/", CronometroView.as_view(), name="cronometro"),
+    path("cronometro/detener/", CronometroDetenerView.as_view(), name="cronometro-detener"),
     path(
         "integraciones/jira/proyectos/",
         IntegracionJiraProyectosView.as_view(),

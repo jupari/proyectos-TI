@@ -4,6 +4,7 @@ import {
   diasRestantes,
   excedeEstimacion,
   formatearDuracion,
+  formatoReloj,
   iniciales,
   mensajeDeError,
   moverEnColumnas,
@@ -193,5 +194,26 @@ describe('columnas del tablero', () => {
     expect(validas.map((c) => c.clave)).toEqual([1, 2, 3]);
     expect(moverColumna(validas, 0, -1)).toBe(validas);
     expect(moverColumna(validas, 2, 1)).toBe(validas);
+  });
+});
+
+describe('formatoReloj', () => {
+  it('escribe horas, minutos y segundos', () => {
+    expect(formatoReloj(0)).toBe('0:00:00');
+    expect(formatoReloj(7)).toBe('0:00:07');
+    expect(formatoReloj(307)).toBe('0:05:07');
+    expect(formatoReloj(5400)).toBe('1:30:00');
+    expect(formatoReloj(36000 + 61)).toBe('10:01:01');
+  });
+
+  it('toma lo negativo o inválido como cero', () => {
+    expect(formatoReloj(-5)).toBe('0:00:00');
+    expect(formatoReloj(Number.NaN)).toBe('0:00:00');
+  });
+
+  it('el tiempo medido por el cronómetro vuelve a entenderse al precargar el formulario', () => {
+    for (const horas of [0.02, 0.18, 1.5, 2.25, 24]) {
+      expect(parsearDuracion(formatearDuracion(horas))).toBe(horas);
+    }
   });
 });

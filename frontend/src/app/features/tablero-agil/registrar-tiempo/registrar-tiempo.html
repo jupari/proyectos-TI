@@ -5,6 +5,18 @@
     </p>
   }
 
+  @if (medido(); as m) {
+    <p class="mb-3 rounded-md bg-primario-50 px-3 py-2 text-xs text-primario-800" role="status">
+      Tiempo medido con el cronómetro desde las {{ m.hora_inicio }}. Puede ajustarlo antes de registrar.
+      Si cierra esta ventana sin registrar, ese tiempo se descarta.
+    </p>
+    @if (m.recortado) {
+      <p class="mb-3 rounded-md bg-alerta/10 px-3 py-2 text-xs text-neutro-700" role="alert">
+        El cronómetro estuvo encendido más de 24 horas; se recortó al máximo de un registro.
+      </p>
+    }
+  }
+
   <div class="space-y-3">
     <app-input
       etiqueta="Tiempo dedicado *"

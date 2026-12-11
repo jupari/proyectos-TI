@@ -97,6 +97,8 @@ export interface RegistroTrabajoCuerpo {
   horas: number;
   comentario?: string;
   horas_restantes?: number | null;
+  hora_inicio?: string | null;
+  origen?: 'TABLERO' | 'CRONOMETRO';
 }
 
 export interface RegistroTrabajo {
@@ -249,4 +251,29 @@ export interface TiempoCiclo {
   maximo: number | null;
   recientes: CicloTarea[];
   tiempo_en_estado: { estado: EstadoTarea; promedio_dias: number }[];
+}
+
+/** Cronómetro en marcha del usuario. `ahora` es la hora del servidor, para no depender del reloj
+ * del equipo al contar los segundos. */
+export interface CronometroActivo {
+  tarea: string;
+  tarea_codigo: string;
+  tarea_nombre: string;
+  proyecto: string;
+  proyecto_codigo: string;
+  iniciado_en: string;
+  segundos: number;
+  ahora: string;
+}
+
+/** Lo que mide el cronómetro al detenerlo, para precargar el registro de tiempo. */
+export interface TiempoMedido {
+  tarea: string;
+  tarea_codigo: string;
+  tarea_nombre: string;
+  proyecto: string;
+  fecha: string;
+  hora_inicio: string;
+  horas: number;
+  recortado: boolean;
 }

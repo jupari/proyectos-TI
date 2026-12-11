@@ -319,6 +319,19 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
   - `GET /proyectos/{id}/tiempo-ciclo/?dias=`: días de «En progreso» a «Completada» (promedio,
     mediana, máximo, últimas tareas) y tiempo promedio en cada estado.
   - Las cifras cubren las tareas que el usuario ve (un recurso ve las de sus proyectos asignados).
+- **Fase 10 (hecha):** cronómetro.
+  - **Servidor** (`apps/ejecucion/cronometro.py`, modelo `CronometroTrabajo`): un cronómetro por
+    recurso, guardado en el servidor para que sobreviva a recargar. `GET/POST/DELETE /cronometro/`
+    (consultar, iniciar, descartar) y `POST /cronometro/detener/`. Iniciar usa las mismas reglas
+    que registrar tiempo (un RECURSO solo en sus tareas; sin tareas canceladas ni proyectos
+    cerrados) y falla con 409 si ya hay otro en marcha.
+  - **Detener** borra el cronómetro y devuelve lo medido: minutos completos hacia arriba (mínimo
+    uno), con tope de 24 h (`recortado`), más la fecha y la hora de inicio.
+  - **Registro:** `POST /registros-trabajo/` acepta `origen` (`TABLERO` por omisión, o
+    `CRONOMETRO`), y el tiempo del cronómetro se guarda con ese origen y su `hora_inicio`.
+  - **Pantalla:** botón «▶ Iniciar» en las tarjetas del propio usuario; una franja arriba del
+    tablero con el contador, «Detener y registrar» y «Descartar». Al detener se abre «Registrar
+    tiempo» con el tiempo precargado, que se puede ajustar. Si se cierra sin registrar, se descarta.
 
 ## Decisiones tomadas
 

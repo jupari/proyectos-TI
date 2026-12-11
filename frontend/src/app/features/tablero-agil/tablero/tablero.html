@@ -1,4 +1,27 @@
 <section class="flex flex-col gap-4" aria-label="Tablero del proyecto">
+  @if (cronometro.activo(); as c) {
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-primario-200 bg-primario-50 px-4 py-3"
+      role="status"
+    >
+      <p class="flex min-w-0 items-center gap-2 text-sm text-neutro-800">
+        <span class="inline-block size-2.5 shrink-0 animate-pulse rounded-full bg-peligro" aria-hidden="true"></span>
+        <span class="shrink-0 font-mono text-base font-bold tabular-nums text-neutro-900">{{ relojTexto() }}</span>
+        <span class="min-w-0 truncate">
+          Cronómetro en marcha en
+          <span class="font-mono text-xs text-neutro-600">{{ c.tarea_codigo }}</span> · {{ c.tarea_nombre }}
+          <span class="text-neutro-500">({{ c.proyecto_codigo }})</span>
+        </span>
+      </p>
+      <div class="flex items-center gap-2">
+        <app-boton tamano="sm" [cargando]="cronometroOcupado()" (clic)="detenerCronometro()">
+          Detener y registrar
+        </app-boton>
+        <app-boton variante="secundario" tamano="sm" (clic)="descartarCronometro()">Descartar</app-boton>
+      </div>
+    </div>
+  }
+
   <!-- Barra superior: tipo de tablero, filtros rápidos y acciones -->
   <div class="flex flex-wrap items-end gap-3">
     <div class="w-56">
@@ -218,13 +241,39 @@
                       >
                       <span class="truncate">{{ t.fecha_fin_plan | fechaCorta }}</span>
                     </span>
-                    <button
-                      type="button"
-                      class="rounded-md border border-neutro-200 px-2 py-1 text-xs font-medium text-neutro-700 hover:bg-neutro-50"
-                      (click)="tarjetaTiempo.set(t)"
-                    >
-                      Registrar tiempo
-                    </button>
+                    <span class="flex items-center gap-1">
+                      @if (puedeCronometrar(t)) {
+                        @if (cronometro.activo()?.tarea === t.id) {
+                          <button
+                            type="button"
+                            class="rounded-md border border-peligro/40 bg-peligro/5 px-2 py-1 text-xs font-semibold tabular-nums text-peligro hover:bg-peligro/10"
+                            [attr.aria-label]="'Detener el cronómetro de ' + t.codigo"
+                            [disabled]="cronometroOcupado()"
+                            (click)="detenerCronometro()"
+                          >
+                            ■ {{ relojTexto() }}
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            class="rounded-md border border-neutro-200 px-2 py-1 text-xs font-medium text-neutro-700 hover:bg-neutro-50 disabled:opacity-40"
+                            [attr.aria-label]="'Iniciar el cronómetro en ' + t.codigo"
+                            [attr.title]="cronometro.activo() ? 'Ya hay un cronómetro en marcha' : 'Medir el tiempo mientras trabaja'"
+                            [disabled]="!!cronometro.activo() || cronometroOcupado()"
+                            (click)="iniciarCronometro(t)"
+                          >
+                            ▶ Iniciar
+                          </button>
+                        }
+                      }
+                      <button
+                        type="button"
+                        class="rounded-md border border-neutro-200 px-2 py-1 text-xs font-medium text-neutro-700 hover:bg-neutro-50"
+                        (click)="tarjetaTiempo.set(t)"
+                      >
+                        Registrar tiempo
+                      </button>
+                    </span>
                   </div>
                 </article>
 
@@ -278,8 +327,9 @@
 
 <app-registrar-tiempo
   [tarjeta]="tarjetaTiempo()"
+  [medido]="tiempoMedido()"
   [horasPorJornada]="horasPorJornada()"
-  (cerrar)="tarjetaTiempo.set(null)"
+  (cerrar)="cerrarTiempo()"
   (registrado)="tiempoRegistrado()"
 />
 

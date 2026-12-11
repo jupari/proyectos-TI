@@ -21,6 +21,7 @@ from apps.tareas.importacion_jira import simular_importacion_tareas
 from apps.tareas.importar_jira import importar_tareas_jira
 from apps.tareas.models import Tarea
 
+from . import cronometro as servicio_cronometro
 from .filters import FiltroGastoEjecutado, FiltroRegistroEjecucion, FiltroRegistroTrabajo
 from .integraciones.jira_tempo import ClienteJiraTempo
 from .models import (
@@ -727,6 +728,37 @@ class PermisoRegistroTrabajo(BasePermission):
         return False
 
 
+def resolver_recurso_para(usuario, tarea, recurso_id):
+    """A nombre de quién registra `usuario` tiempo sobre `tarea` (o lo rechaza)."""
+    codigos = codigos_roles_de(usuario)
+    propio = getattr(usuario, "recurso", None)
+
+    gestiona = bool(codigos & {"ADMIN", "PMO"}) or (
+        "LIDER" in codigos and _es_gestor_del_proyecto(usuario, tarea.proyecto)
+    )
+    if gestiona:
+        if recurso_id:
+            recurso = Recurso.objects.filter(pk=recurso_id, activo=True).first()
+            if recurso is None:
+                raise ValidationError({"recurso": ["El recurso no existe."]})
+            return recurso
+        if propio is None:
+            raise ValidationError({"recurso": ["Indique el recurso al que se le registra."]})
+        return propio
+
+    if "RECURSO" in codigos:
+        if propio is None:
+            raise PermissionDenied("Su usuario no tiene un recurso asociado.")
+        if recurso_id and str(recurso_id) != str(propio.id):
+            raise PermissionDenied("Solo puede registrar tiempo a su propio nombre.")
+        if tarea.responsable_id != propio.id:
+            raise PermissionDenied(
+                "Solo puede registrar tiempo en tareas donde usted es el responsable."
+            )
+        return propio
+    raise PermissionDenied("No tiene permiso para registrar tiempo en esta tarea.")
+
+
 class RegistroTrabajoViewSet(MixinAlcancePorRol, ViewSetBase):
     """Tiempo registrado sobre las tareas («log work», fase 17). Se consolida en un registro de
     ejecución diario que sigue el flujo normal de aprobación."""
@@ -751,34 +783,7 @@ class RegistroTrabajoViewSet(MixinAlcancePorRol, ViewSetBase):
         return queryset
 
     def _resolver_recurso(self, request, tarea, recurso_id):
-        usuario = request.user
-        codigos = codigos_roles_de(usuario)
-        propio = getattr(usuario, "recurso", None)
-
-        gestiona = bool(codigos & {"ADMIN", "PMO"}) or (
-            "LIDER" in codigos and _es_gestor_del_proyecto(usuario, tarea.proyecto)
-        )
-        if gestiona:
-            if recurso_id:
-                recurso = Recurso.objects.filter(pk=recurso_id, activo=True).first()
-                if recurso is None:
-                    raise ValidationError({"recurso": ["El recurso no existe."]})
-                return recurso
-            if propio is None:
-                raise ValidationError({"recurso": ["Indique el recurso al que se le registra."]})
-            return propio
-
-        if "RECURSO" in codigos:
-            if propio is None:
-                raise PermissionDenied("Su usuario no tiene un recurso asociado.")
-            if recurso_id and str(recurso_id) != str(propio.id):
-                raise PermissionDenied("Solo puede registrar tiempo a su propio nombre.")
-            if tarea.responsable_id != propio.id:
-                raise PermissionDenied(
-                    "Solo puede registrar tiempo en tareas donde usted es el responsable."
-                )
-            return propio
-        raise PermissionDenied("No tiene permiso para registrar tiempo en esta tarea.")
+        return resolver_recurso_para(request.user, tarea, recurso_id)
 
     @extend_schema(
         request=RegistroTrabajoEntradaSerializer,
@@ -804,6 +809,7 @@ class RegistroTrabajoViewSet(MixinAlcancePorRol, ViewSetBase):
             comentario=datos["comentario"],
             hora_inicio=datos["hora_inicio"],
             horas_restantes=datos["horas_restantes"],
+            origen=datos["origen"],
         )
         respuesta = dict(RegistroTrabajoSerializer(trabajo).data)
         respuesta["advertencias"] = advertencias
@@ -855,3 +861,63 @@ class RegistroTrabajoViewSet(MixinAlcancePorRol, ViewSetBase):
             proyecto=datos.get("proyecto"),
         )
         return Response({"enviados": len(enviados), "registros": [str(r.id) for r in enviados]})
+
+
+class CronometroSerializer(serializers.Serializer):
+    tarea = serializers.UUIDField()
+
+
+class CronometroView(APIView):
+    """`GET`: el cronómetro del usuario (o `null`). `POST`: lo inicia. `DELETE`: lo descarta."""
+
+    permission_classes = [PermisoRegistroTrabajo]
+
+    @extend_schema(summary="Cronómetro en marcha del usuario", responses={200: {"type": "object"}})
+    def get(self, request):
+        recurso = getattr(request.user, "recurso", None)
+        cronometro = servicio_cronometro.activo(recurso) if recurso else None
+        return Response(
+            {"cronometro": servicio_cronometro.descripcion(cronometro) if cronometro else None}
+        )
+
+    @extend_schema(
+        summary="Inicia el cronómetro sobre una tarea",
+        request=CronometroSerializer,
+        responses={201: {"type": "object"}},
+    )
+    def post(self, request):
+        entrada = CronometroSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        tarea = (
+            Tarea.objects.select_related("proyecto")
+            .filter(pk=entrada.validated_data["tarea"], activo=True)
+            .first()
+        )
+        if tarea is None:
+            raise ValidationError({"tarea": ["La tarea no existe."]})
+        recurso = resolver_recurso_para(request.user, tarea, None)
+        cronometro = servicio_cronometro.iniciar(recurso, tarea, request.user)
+        return Response(
+            {"cronometro": servicio_cronometro.descripcion(cronometro)},
+            status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(summary="Descarta el cronómetro sin registrar tiempo", responses={204: None})
+    def delete(self, request):
+        recurso = getattr(request.user, "recurso", None)
+        if recurso is not None:
+            servicio_cronometro.descartar(recurso)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CronometroDetenerView(APIView):
+    permission_classes = [PermisoRegistroTrabajo]
+
+    @extend_schema(
+        summary="Detiene el cronómetro y devuelve el tiempo medido",
+        request=None,
+        responses={200: {"type": "object"}},
+    )
+    def post(self, request):
+        recurso = servicio_cronometro.exigir_recurso(request.user)
+        return Response(servicio_cronometro.detener(recurso))
