@@ -13,6 +13,7 @@ from apps.core.views import ViewSetBase
 from apps.proyectos.models import Proyecto
 
 from . import actividad as hilo
+from . import metricas as servicio_metricas
 from . import sprints as servicio_sprints
 from .filters import FiltroDependenciaTarea, FiltroTarea
 from .models import DependenciaTarea, Sprint, Tarea
@@ -612,3 +613,57 @@ class SprintCerrarView(_SprintBase):
             if destino is None:
                 raise NotFound("El sprint de destino no existe en este proyecto.")
         return Response(servicio_sprints.cerrar_sprint(sprint, request.user, destino=destino))
+
+
+class BurndownSprintView(_SprintBase):
+    @extend_schema(
+        summary="Burndown de un sprint: horas que faltan por día frente a la línea ideal",
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request, sprint_id):
+        sprint = self._sprint(sprint_id, gestionar=False)
+        tareas = self._tareas_del_proyecto(sprint.proyecto)
+        return Response(servicio_metricas.burndown(sprint, tareas))
+
+
+_PARAMETRO_DIAS = OpenApiParameter(
+    "dias", int, OpenApiParameter.QUERY, description="Ventana en días (7 a 180)."
+)
+
+
+class VelocidadView(_SprintBase):
+    @extend_schema(
+        summary="Velocidad: horas completadas por sprint (últimos cerrados y el en curso)",
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        return Response(servicio_metricas.velocidad(proyecto, self._tareas_del_proyecto(proyecto)))
+
+
+class FlujoAcumuladoView(_SprintBase):
+    @extend_schema(
+        summary="Flujo acumulado: tareas por estado en cada día",
+        parameters=[_PARAMETRO_DIAS],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        dias = servicio_metricas.acotar_dias(request.query_params.get("dias"), 30)
+        return Response(
+            servicio_metricas.flujo_acumulado(proyecto, self._tareas_del_proyecto(proyecto), dias)
+        )
+
+
+class TiempoCicloView(_SprintBase):
+    @extend_schema(
+        summary="Tiempo de ciclo de las tareas completadas y tiempo en cada estado",
+        parameters=[_PARAMETRO_DIAS],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request, proyecto_id):
+        proyecto = self._proyecto(proyecto_id)
+        dias = servicio_metricas.acotar_dias(request.query_params.get("dias"), 90)
+        return Response(
+            servicio_metricas.tiempo_ciclo(proyecto, self._tareas_del_proyecto(proyecto), dias)
+        )

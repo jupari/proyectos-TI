@@ -188,3 +188,65 @@ export interface ResultadoCierre {
   movidas: number;
   destino: Sprint | null;
 }
+
+export interface DiaBurndown {
+  fecha: string;
+  ideal: number;
+  /** `null` para los días que todavía no llegan. */
+  restantes: number | null;
+}
+
+export interface BurndownSprint {
+  sprint: { id: string; nombre: string; estado: string; fecha_inicio: string | null; fecha_fin: string | null };
+  horas_comprometidas: number;
+  alcance_actual: number;
+  horas_completadas: number;
+  tareas: number;
+  tareas_completadas: number;
+  dias: DiaBurndown[];
+}
+
+export interface FilaVelocidad {
+  id: string;
+  nombre: string;
+  estado: string;
+  fecha_fin: string | null;
+  comprometidas: number;
+  completadas: number;
+  tareas: number;
+  tareas_completadas: number;
+}
+
+export interface Velocidad {
+  sprints: FilaVelocidad[];
+  en_curso: FilaVelocidad | null;
+  promedio: number | null;
+}
+
+export interface FlujoAcumulado {
+  estados: EstadoTarea[];
+  dias: { fecha: string; conteos: Record<EstadoTarea, number> }[];
+  tareas: number;
+  sin_historial: number;
+}
+
+export interface CicloTarea {
+  id: string;
+  codigo: string;
+  nombre: string;
+  responsable: string | null;
+  fecha_fin: string;
+  dias: number;
+}
+
+export interface TiempoCiclo {
+  dias_ventana: number;
+  tareas: number;
+  con_ciclo: number;
+  sin_dato: number;
+  promedio: number | null;
+  mediana: number | null;
+  maximo: number | null;
+  recientes: CicloTarea[];
+  tiempo_en_estado: { estado: EstadoTarea; promedio_dias: number }[];
+}

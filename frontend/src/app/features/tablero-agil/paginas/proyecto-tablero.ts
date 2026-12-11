@@ -11,17 +11,18 @@ import { BacklogTablero } from '../backlog/backlog';
 import { ConfigurarTablero } from '../configurar/configurar';
 import { ConfiguracionTablero } from '../data/tablero-agil.model';
 import { TableroAgilService } from '../data/tablero-agil.service';
+import { MetricasTablero } from '../metricas/metricas';
 import { TableroAgil } from '../tablero/tablero';
 import { mensajeDeError } from '../tablero-agil.utils';
 
-type Vista = 'tablero' | 'backlog';
+type Vista = 'tablero' | 'backlog' | 'metricas';
 
 /** `/proyectos/:id/tablero`: el tablero de trabajo del equipo. En Scrum suma la pestaña Backlog
  * para planificar los sprints. */
 @Component({
   selector: 'app-proyecto-tablero',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BacklogTablero, ConfigurarTablero, RouterLink, TableroAgil],
+  imports: [BacklogTablero, ConfigurarTablero, MetricasTablero, RouterLink, TableroAgil],
   template: `
     <div class="flex flex-col gap-4">
       <header class="flex flex-wrap items-end justify-between gap-3">
@@ -59,9 +60,9 @@ type Vista = 'tablero' | 'backlog';
         }
       </header>
 
-      @if (esScrum()) {
+      @if (config()) {
         <div class="flex gap-1 border-b border-neutro-200" role="tablist">
-          @for (opcion of vistas; track opcion.valor) {
+          @for (opcion of vistas(); track opcion.valor) {
             <button
               type="button"
               role="tab"
@@ -87,6 +88,8 @@ type Vista = 'tablero' | 'backlog';
       @for (clave of [claveTablero()]; track clave) {
         @if (esScrum() && vista() === 'backlog') {
           <app-backlog-tablero [proyectoId]="proyectoId()" [puedeGestionar]="puedeGestionar()" />
+        } @else if (vista() === 'metricas') {
+          <app-metricas-tablero [proyectoId]="proyectoId()" [esScrum]="esScrum()" />
         } @else {
           <app-tablero-agil [proyectoId]="proyectoId()" />
         }
@@ -102,10 +105,6 @@ export class ProyectoTablero {
   private readonly toast = inject(ToastService);
   private readonly confirmacion = inject(ConfirmacionService);
 
-  protected readonly vistas: { valor: Vista; etiqueta: string }[] = [
-    { valor: 'tablero', etiqueta: 'Tablero' },
-    { valor: 'backlog', etiqueta: 'Backlog' },
-  ];
 
   protected readonly proyectoId = toSignal(this.ruta.paramMap.pipe(map((p) => p.get('id') ?? '')), {
     initialValue: this.ruta.snapshot.paramMap.get('id') ?? '',
@@ -119,6 +118,12 @@ export class ProyectoTablero {
   protected readonly claveTablero = signal(0);
 
   protected readonly esScrum = computed(() => this.config()?.tipo === 'SCRUM');
+  /** El Backlog solo existe en Scrum; las métricas sirven para los dos tipos de tablero. */
+  protected readonly vistas = computed<{ valor: Vista; etiqueta: string }[]>(() => [
+    { valor: 'tablero', etiqueta: 'Tablero' },
+    ...(this.esScrum() ? [{ valor: 'backlog' as Vista, etiqueta: 'Backlog' }] : []),
+    { valor: 'metricas', etiqueta: 'Métricas' },
+  ]);
   protected readonly puedeGestionar = computed(() => {
     if (this.auth.tieneRol('ADMIN') || this.auth.tieneRol('PMO')) return true;
     return (

@@ -305,6 +305,20 @@ Cada fase se trabaja en esta rama con su CI en verde. Se integra a `master` al t
   estado que representa cada una, poner el límite de tareas en curso, y ajustar la duración del
   sprint y las horas de la jornada. Valida en pantalla las mismas reglas del servidor (nombres
   únicos, al menos una columna de Pendiente, En progreso y Completada). Usa el `PUT` existente.
+- **Fase 9 (hecha):** pestaña «Métricas» en el tablero de trabajo (Scrum y Kanban). Todo se calcula
+  en el servidor (`apps/tareas/metricas.py`) con lo que ya se guarda, sin foto diaria ni tarea
+  programada: la bitácora de cambios de estado, las fechas de las tareas y el tiempo registrado.
+  - `GET /sprints/{id}/burndown/`: horas que faltan por día frente a la línea ideal (solo días
+    hábiles). Parte de las horas comprometidas al iniciar y resta las horas estimadas de cada
+    tarea el día que se completa; avisa si el alcance creció.
+  - `GET /proyectos/{id}/velocidad/`: horas comprometidas y completadas de los últimos 6 sprints
+    cerrados, más el sprint en curso y el promedio.
+  - `GET /proyectos/{id}/flujo-acumulado/?dias=`: tareas por estado y por día, reconstruidas desde
+    los cambios de estado. Las tareas que cambian fuera de la aplicación (importación de Jira) no
+    dejan historial: se cuentan con su estado actual desde que se crearon.
+  - `GET /proyectos/{id}/tiempo-ciclo/?dias=`: días de «En progreso» a «Completada» (promedio,
+    mediana, máximo, últimas tareas) y tiempo promedio en cada estado.
+  - Las cifras cubren las tareas que el usuario ve (un recurso ve las de sus proyectos asignados).
 
 ## Decisiones tomadas
 

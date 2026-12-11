@@ -4,7 +4,9 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     BacklogReordenarView,
     BacklogView,
+    BurndownSprintView,
     DependenciaTareaViewSet,
+    FlujoAcumuladoView,
     SprintAsignarView,
     SprintCerrarView,
     SprintDetalleView,
@@ -13,6 +15,8 @@ from .views import (
     TableroProyectoView,
     TableroTarjetasView,
     TareaViewSet,
+    TiempoCicloView,
+    VelocidadView,
 )
 
 router = DefaultRouter()
@@ -20,6 +24,22 @@ router.register("tareas", TareaViewSet, basename="tarea")
 router.register("dependencias-tarea", DependenciaTareaViewSet, basename="dependencia-tarea")
 
 urlpatterns = [
+    path(
+        "sprints/<uuid:sprint_id>/burndown/",
+        BurndownSprintView.as_view(),
+        name="sprint-burndown",
+    ),
+    path("proyectos/<uuid:proyecto_id>/velocidad/", VelocidadView.as_view(), name="velocidad"),
+    path(
+        "proyectos/<uuid:proyecto_id>/flujo-acumulado/",
+        FlujoAcumuladoView.as_view(),
+        name="flujo-acumulado",
+    ),
+    path(
+        "proyectos/<uuid:proyecto_id>/tiempo-ciclo/",
+        TiempoCicloView.as_view(),
+        name="tiempo-ciclo",
+    ),
     path(
         "proyectos/<uuid:proyecto_id>/tablero/",
         TableroProyectoView.as_view(),

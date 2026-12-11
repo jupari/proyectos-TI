@@ -1,0 +1,240 @@
+<section class="flex flex-col gap-4" aria-label="Métricas del tablero">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-neutro-600">
+      Cómo avanza el trabajo del proyecto, calculado con las fechas, el tiempo registrado y los cambios de estado.
+    </p>
+    <div class="flex items-center gap-2">
+      <div class="w-44">
+        <app-select
+          [opciones]="opcionesVentana"
+          [ngModel]="ventana()"
+          (ngModelChange)="cambiarVentana($event)"
+          name="ventanaMetricas"
+        />
+      </div>
+      <button
+        type="button"
+        class="rounded-md border border-neutro-200 px-3 py-2 text-sm font-medium text-neutro-700 hover:bg-neutro-50"
+        (click)="recargar()"
+      >
+        Actualizar
+      </button>
+    </div>
+  </div>
+
+  @if (esScrum()) {
+    <article class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta">
+      <header class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-neutro-900">Burndown del sprint</h3>
+          <p class="text-xs text-neutro-500">Horas estimadas que faltan por completar cada día, frente a la línea ideal.</p>
+        </div>
+        @if (sprintsParaBurndown().length > 0) {
+          <div class="w-56">
+            <app-select
+              [opciones]="sprintsParaBurndown()"
+              [ngModel]="sprintElegido()"
+              (ngModelChange)="elegirSprint($event)"
+              name="sprintBurndown"
+            />
+          </div>
+        }
+      </header>
+
+      @if (cargaVelocidad() === 'error' || cargaBurndown() === 'error') {
+        <p class="py-8 text-center text-sm text-peligro" role="alert">No se pudo cargar el burndown.</p>
+      } @else if (cargaVelocidad() === 'cargando' || cargaBurndown() === 'cargando') {
+        <p class="py-8 text-center text-sm text-neutro-500" role="status">Cargando…</p>
+      } @else if (!burndown()) {
+        <p class="py-8 text-center text-sm text-neutro-500">Todavía no hay sprints. Cree uno en la pestaña Backlog.</p>
+      } @else if (burndown(); as b) {
+        <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">Horas comprometidas</dt>
+            <dd class="text-lg font-bold text-neutro-900">{{ b.horas_comprometidas }} h</dd>
+          </div>
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">Horas completadas</dt>
+            <dd class="text-lg font-bold text-neutro-900">{{ b.horas_completadas }} h</dd>
+          </div>
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">Tareas completadas</dt>
+            <dd class="text-lg font-bold text-neutro-900">{{ b.tareas_completadas }} de {{ b.tareas }}</dd>
+          </div>
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">Periodo</dt>
+            <dd class="text-sm font-semibold text-neutro-900">
+              {{ b.sprint.fecha_inicio ? (b.sprint.fecha_inicio | fechaCorta) : '—' }} →
+              {{ b.sprint.fecha_fin ? (b.sprint.fecha_fin | fechaCorta) : '—' }}
+            </dd>
+          </div>
+        </dl>
+        @if (alcanceCrecio()) {
+          <p class="mt-3 rounded-md bg-alerta/10 px-3 py-2 text-xs text-neutro-700" role="status">
+            Se agregó trabajo después de iniciar: el alcance actual es de {{ b.alcance_actual }} h y se
+            comprometieron {{ b.horas_comprometidas }} h.
+          </p>
+        }
+        @if (b.dias.length === 0) {
+          <p class="py-8 text-center text-sm text-neutro-500">
+            El sprint no tiene fechas todavía. Inícielo para ver el burndown.
+          </p>
+        } @else if (graficoBurndown(); as grafico) {
+          <div class="mt-3">
+            <app-grafico
+              tipo="line"
+              [datos]="grafico"
+              [opciones]="opcionesBurndown"
+              etiqueta="Burndown del sprint: horas que faltan por día frente a la línea ideal"
+              [columnasTabla]="['Día', 'Línea ideal (h)', 'Horas que faltan (h)']"
+              [filasTabla]="filasBurndown()"
+              aspectRatio="21 / 8"
+            />
+          </div>
+        }
+      }
+    </article>
+
+    <article class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta">
+      <header>
+        <h3 class="text-base font-bold text-neutro-900">Velocidad</h3>
+        <p class="text-xs text-neutro-500">
+          Horas comprometidas frente a completadas en los últimos sprints. Sirve para estimar cuánto cabe en el próximo.
+        </p>
+      </header>
+      @if (cargaVelocidad() === 'error') {
+        <p class="py-8 text-center text-sm text-peligro" role="alert">No se pudo cargar la velocidad.</p>
+      } @else if (cargaVelocidad() === 'cargando') {
+        <p class="py-8 text-center text-sm text-neutro-500" role="status">Cargando…</p>
+      } @else if (!hayVelocidad()) {
+        <p class="py-8 text-center text-sm text-neutro-500">Aún no hay sprints cerrados.</p>
+      } @else if (graficoVelocidad(); as grafico) {
+        @if (velocidad()?.promedio !== null) {
+          <p class="mt-2 text-sm text-neutro-700">
+            Velocidad promedio: <span class="font-bold text-neutro-900">{{ velocidad()?.promedio }} h</span> completadas por sprint.
+          </p>
+        }
+        <div class="mt-3">
+          <app-grafico
+            tipo="bar"
+            [datos]="grafico"
+            [opciones]="opcionesVelocidad"
+            etiqueta="Horas comprometidas frente a completadas por sprint"
+            [columnasTabla]="['Sprint', 'Horas comprometidas', 'Horas completadas']"
+            [filasTabla]="filasVelocidad()"
+            aspectRatio="21 / 8"
+          />
+        </div>
+      }
+    </article>
+  }
+
+  <article class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta">
+    <header>
+      <h3 class="text-base font-bold text-neutro-900">Flujo acumulado</h3>
+      <p class="text-xs text-neutro-500">
+        Cuántas tareas hay en cada estado al final de cada día. Si una banda se ensancha, ahí se acumula trabajo.
+      </p>
+    </header>
+    @if (cargaFlujo() === 'error') {
+      <p class="py-8 text-center text-sm text-peligro" role="alert">No se pudo cargar el flujo acumulado.</p>
+    } @else if (cargaFlujo() === 'cargando') {
+      <p class="py-8 text-center text-sm text-neutro-500" role="status">Cargando…</p>
+    } @else if (!hayFlujo()) {
+      <p class="py-8 text-center text-sm text-neutro-500">El proyecto todavía no tiene tareas para graficar.</p>
+    } @else if (graficoFlujo(); as grafico) {
+      <div class="mt-3">
+        <app-grafico
+          tipo="line"
+          [datos]="grafico"
+          [opciones]="opcionesFlujo"
+          etiqueta="Tareas por estado en cada día"
+          [columnasTabla]="columnasFlujo"
+          [filasTabla]="filasFlujo()"
+          aspectRatio="21 / 8"
+        />
+      </div>
+      @if ((flujo()?.sin_historial ?? 0) > 0) {
+        <p class="mt-2 text-xs text-neutro-500">
+          {{ flujo()?.sin_historial }} tarea(s), por ejemplo las importadas de Jira, no tienen historial de cambios
+          aquí: se muestran con su estado actual desde que se crearon.
+        </p>
+      }
+    }
+  </article>
+
+  <article class="rounded-panel border border-neutro-200 bg-surface p-4 shadow-tarjeta">
+    <header>
+      <h3 class="text-base font-bold text-neutro-900">Tiempo de ciclo</h3>
+      <p class="text-xs text-neutro-500">
+        Días que tardan las tareas desde que pasan a «En progreso» hasta completarse. Cuenta las completadas en el periodo elegido.
+      </p>
+    </header>
+    @if (cargaCiclo() === 'error') {
+      <p class="py-8 text-center text-sm text-peligro" role="alert">No se pudo cargar el tiempo de ciclo.</p>
+    } @else if (cargaCiclo() === 'cargando') {
+      <p class="py-8 text-center text-sm text-neutro-500" role="status">Cargando…</p>
+    } @else if (ciclo(); as c) {
+      @if (c.tareas === 0) {
+        <p class="py-8 text-center text-sm text-neutro-500">No se completó ninguna tarea en este periodo.</p>
+      } @else {
+        <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">Promedio</dt>
+            <dd class="text-lg font-bold text-neutro-900">{{ textoDias(c.promedio) }}</dd>
+          </div>
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">Mediana</dt>
+            <dd class="text-lg font-bold text-neutro-900">{{ textoDias(c.mediana) }}</dd>
+          </div>
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">La más larga</dt>
+            <dd class="text-lg font-bold text-neutro-900">{{ textoDias(c.maximo) }}</dd>
+          </div>
+          <div class="rounded-md bg-neutro-50 p-3">
+            <dt class="text-xs text-neutro-500">Tareas completadas</dt>
+            <dd class="text-lg font-bold text-neutro-900">{{ c.tareas }}</dd>
+          </div>
+        </dl>
+        @if (c.sin_dato > 0) {
+          <p class="mt-2 text-xs text-neutro-500">
+            {{ c.sin_dato }} tarea(s) no tienen fecha de inicio y no entran en el cálculo.
+          </p>
+        }
+
+        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+          <div>
+            <h4 class="text-sm font-semibold text-neutro-800">Tiempo promedio en cada estado</h4>
+            @if (c.tiempo_en_estado.length === 0) {
+              <p class="mt-2 text-xs text-neutro-500">Sin historial de cambios de estado para medirlo.</p>
+            } @else {
+              <ul class="mt-2 flex flex-col gap-2">
+                @for (t of c.tiempo_en_estado; track t.estado) {
+                  <li class="flex items-center justify-between rounded-md border border-neutro-100 px-3 py-2 text-sm">
+                    <span class="text-neutro-700">{{ etiquetaEstado[t.estado] }}</span>
+                    <span class="font-semibold text-neutro-900">{{ textoDias(t.promedio_dias) }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          <div>
+            <h4 class="text-sm font-semibold text-neutro-800">Últimas tareas completadas</h4>
+            <ul class="mt-2 flex flex-col gap-1">
+              @for (t of c.recientes.slice(0, 8); track t.id) {
+                <li class="flex items-center justify-between gap-2 rounded-md border border-neutro-100 px-3 py-2 text-sm">
+                  <span class="min-w-0 truncate text-neutro-700">
+                    <span class="font-mono text-xs text-neutro-500">{{ t.codigo }}</span> {{ t.nombre }}
+                  </span>
+                  <span class="shrink-0 font-semibold text-neutro-900">{{ textoDias(t.dias) }}</span>
+                </li>
+              } @empty {
+                <li class="text-xs text-neutro-500">Ninguna tiene fecha de inicio.</li>
+              }
+            </ul>
+          </div>
+        </div>
+      }
+    }
+  </article>
+</section>

@@ -7,10 +7,12 @@ import { RespuestaPaginada } from '../../../core/models';
 import { TareaDetalle, TareaEscritura } from '../../tareas/data/tareas.model';
 import {
   Backlog,
+  BurndownSprint,
   CambioTablero,
   ComentarioTarea,
   ConfiguracionTablero,
   FiltrosTablero,
+  FlujoAcumulado,
   ItemActividad,
   MoverTarjetaCuerpo,
   RegistroTrabajo,
@@ -20,6 +22,8 @@ import {
   SprintEntrada,
   Tarjeta,
   TableroTarjetas,
+  TiempoCiclo,
+  Velocidad,
 } from './tablero-agil.model';
 
 /** API del tablero ágil (`docs/plan/fase-17`): tarjetas por columna, mover tarjetas,
@@ -69,6 +73,26 @@ export class TableroAgilService {
 
   configurarTablero(proyecto: string, cuerpo: CambioTablero): Observable<ConfiguracionTablero> {
     return this.http.put<ConfiguracionTablero>(`${this.base}/proyectos/${proyecto}/tablero/`, cuerpo);
+  }
+
+  burndown(sprint: string): Observable<BurndownSprint> {
+    return this.http.get<BurndownSprint>(`${this.base}/sprints/${sprint}/burndown/`);
+  }
+
+  velocidad(proyecto: string): Observable<Velocidad> {
+    return this.http.get<Velocidad>(`${this.base}/proyectos/${proyecto}/velocidad/`);
+  }
+
+  flujoAcumulado(proyecto: string, dias: number): Observable<FlujoAcumulado> {
+    return this.http.get<FlujoAcumulado>(`${this.base}/proyectos/${proyecto}/flujo-acumulado/`, {
+      params: { dias },
+    });
+  }
+
+  tiempoCiclo(proyecto: string, dias: number): Observable<TiempoCiclo> {
+    return this.http.get<TiempoCiclo>(`${this.base}/proyectos/${proyecto}/tiempo-ciclo/`, {
+      params: { dias },
+    });
   }
 
   crearSprint(proyecto: string, cuerpo: SprintEntrada): Observable<Sprint> {
