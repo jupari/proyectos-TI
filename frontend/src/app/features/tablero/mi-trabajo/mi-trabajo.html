@@ -106,7 +106,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-neutro-100">
-              @for (t of tareas(); track t.id) {
+              @for (t of tareasPagina(); track t.id) {
                 <tr class="transition-colors hover:bg-neutro-50">
                   <td class="px-4 py-3">
                     <p class="font-medium text-neutro-900">{{ t.nombre }}</p>
@@ -158,6 +158,20 @@
             </tbody>
           </table>
         </section>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-neutro-600">
+          <span>
+            {{ tareas().length }} tarea(s) · página {{ paginaEfectiva() }} de {{ totalPaginas() }}
+          </span>
+          <div class="flex gap-2">
+            <app-boton variante="secundario" tamano="sm" [disabled]="paginaEfectiva() <= 1" (clic)="irAPagina(paginaEfectiva() - 1)">
+              Anterior
+            </app-boton>
+            <app-boton variante="secundario" tamano="sm" [disabled]="paginaEfectiva() >= totalPaginas()" (clic)="irAPagina(paginaEfectiva() + 1)">
+              Siguiente
+            </app-boton>
+          </div>
+        </div>
       }
     }
   }

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -11,6 +18,8 @@ import { Progreso } from '../../../shared/ui/progreso/progreso';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { ToastService } from '../../../core/ui/toast.service';
 import { TableroService } from '../data/tablero.service';
+
+const FILAS_POR_PAGINA = 10;
 
 /** «Mi trabajo»: las tareas abiertas del recurso ligado al usuario. Es de solo
  * lectura: el equipo actualiza sus tareas en Jira y aquí se consultan, con las
@@ -87,6 +96,20 @@ export class MiTrabajoPagina {
     );
   });
 
+  /** Página pedida; vuelve a la 1 cuando cambia cualquier filtro. */
+  protected readonly pagina = linkedSignal({
+    source: () => [this.proyecto(), this.responsable(), this.estado()],
+    computation: () => 1,
+  });
+  protected readonly totalPaginas = computed(() =>
+    Math.max(1, Math.ceil(this.tareas().length / FILAS_POR_PAGINA)),
+  );
+  protected readonly paginaEfectiva = computed(() => Math.min(this.pagina(), this.totalPaginas()));
+  protected readonly tareasPagina = computed(() => {
+    const inicio = (this.paginaEfectiva() - 1) * FILAS_POR_PAGINA;
+    return this.tareas().slice(inicio, inicio + FILAS_POR_PAGINA);
+  });
+
   /** Se recalcula con el filtro para que las fichas siempre cuadren con la tabla. */
   protected readonly resumen = computed(() => {
     const filas = this.tareas();
@@ -138,6 +161,10 @@ export class MiTrabajoPagina {
           this.toast.mostrar({ tipo: 'error', mensaje: 'No se pudo generar el Excel.' });
         },
       });
+  }
+
+  protected irAPagina(numero: number): void {
+    this.pagina.set(Math.min(Math.max(1, numero), this.totalPaginas()));
   }
 
   protected limpiarFiltros(): void {

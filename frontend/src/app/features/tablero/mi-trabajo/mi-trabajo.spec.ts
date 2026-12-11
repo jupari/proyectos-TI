@@ -61,6 +61,11 @@ interface Interno {
   responsable: { set(valor: string | null): void };
   estado: { set(valor: string | null): void };
   limpiarFiltros(): void;
+  pagina: { set(valor: number): void };
+  paginaEfectiva(): number;
+  totalPaginas(): number;
+  tareasPagina(): { id: string }[];
+  irAPagina(numero: number): void;
 }
 
 describe('MiTrabajoPagina: filtros', () => {
@@ -128,5 +133,19 @@ describe('MiTrabajoPagina: filtros', () => {
       'EN_PROGRESO',
       'BLOQUEADA',
     ]);
+  });
+
+  it('con pocas tareas hay una sola página con todas', () => {
+    expect(pagina.totalPaginas()).toBe(1);
+    expect(pagina.tareasPagina().map((t) => t.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('irAPagina se acota a las páginas que existen y un filtro vuelve a la primera', () => {
+    pagina.irAPagina(9);
+    expect(pagina.paginaEfectiva()).toBe(1);
+    pagina.irAPagina(-3);
+    expect(pagina.paginaEfectiva()).toBe(1);
+    pagina.proyecto.set('p1');
+    expect(pagina.paginaEfectiva()).toBe(1);
   });
 });
