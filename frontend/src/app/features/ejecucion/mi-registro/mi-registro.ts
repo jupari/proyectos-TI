@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ErrorApi, RegistroEjecucion } from '../../../core/models';
 import { ToastService } from '../../../core/ui/toast.service';
 import { Boton } from '../../../shared/ui/boton/boton';
+import { Input } from '../../../shared/ui/input/input';
 import { OpcionSelect, Select } from '../../../shared/ui/select/select';
 import { AsignacionesService } from '../../recursos/data/asignaciones.service';
 import { RecursosService } from '../../recursos/data/recursos.service';
@@ -21,6 +22,7 @@ interface FilaCaptura {
   clave: string;
   proyecto: string;
   proyectoCodigo: string;
+  proyectoNombre: string;
   tarea: string | null;
   tareaCodigo: string | null;
   nombre: string;
@@ -34,6 +36,29 @@ interface CeldaCaptura {
   motivoRechazo: string | null;
   guardando: boolean;
   origen: string | null;
+}
+
+const FILAS_POR_PAGINA = 10;
+
+/** Minúsculas y sin tildes, para que «gestion» encuentre «Gestión». */
+function normalizar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+/** Por proyecto (código y nombre); dentro de cada uno, las horas generales primero y luego las
+ * tareas por código. */
+function ordenarFilas(filas: FilaCaptura[]): FilaCaptura[] {
+  return [...filas].sort(
+    (a, b) =>
+      a.proyectoCodigo.localeCompare(b.proyectoCodigo, 'es') ||
+      a.proyectoNombre.localeCompare(b.proyectoNombre, 'es') ||
+      Number(b.tarea === null) - Number(a.tarea === null) ||
+      (a.tareaCodigo ?? '').localeCompare(b.tareaCodigo ?? '', 'es', { numeric: true }),
+  );
 }
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -59,7 +84,7 @@ function inicioDeSemana(fecha: Date): Date {
   selector: 'app-mi-registro',
   templateUrl: './mi-registro.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, Boton, Select, RouterLink, RouterLinkActive],
+  imports: [FormsModule, Boton, Input, Select, RouterLink, RouterLinkActive],
 })
 export class MiRegistro {
   private readonly auth = inject(AuthService);
@@ -84,6 +109,29 @@ export class MiRegistro {
   protected readonly filas = signal<FilaCaptura[]>([]);
   protected readonly celdas = signal<Record<string, CeldaCaptura>>({});
   protected readonly filasGuardando = signal<Set<string>>(new Set());
+
+  protected readonly busqueda = signal('');
+  protected readonly pagina = signal(1);
+
+  /** Las filas que coinciden con la búsqueda (actividad, código de tarea o proyecto). */
+  protected readonly filasFiltradas = computed(() => {
+    const texto = normalizar(this.busqueda());
+    if (!texto) return this.filas();
+    return this.filas().filter((f) =>
+      normalizar(
+        `${f.nombre} ${f.tareaCodigo ?? ''} ${f.proyectoCodigo} ${f.proyectoNombre}`,
+      ).includes(texto),
+    );
+  });
+  protected readonly totalPaginas = computed(() =>
+    Math.max(1, Math.ceil(this.filasFiltradas().length / FILAS_POR_PAGINA)),
+  );
+  /** La página pedida, acotada por si la búsqueda dejó menos páginas. */
+  protected readonly paginaEfectiva = computed(() => Math.min(this.pagina(), this.totalPaginas()));
+  protected readonly filasPagina = computed(() => {
+    const inicio = (this.paginaEfectiva() - 1) * FILAS_POR_PAGINA;
+    return this.filasFiltradas().slice(inicio, inicio + FILAS_POR_PAGINA);
+  });
 
   protected readonly opcionesPeriodicidad: OpcionSelect[] = [
     { valor: 'DIARIA', etiqueta: 'Diaria' },
@@ -118,6 +166,15 @@ export class MiRegistro {
 
   constructor() {
     this.cargarRecursoYFilas();
+  }
+
+  protected buscar(texto: string): void {
+    this.busqueda.set(texto ?? '');
+    this.pagina.set(1);
+  }
+
+  protected irAPagina(numero: number): void {
+    this.pagina.set(Math.min(Math.max(1, numero), this.totalPaginas()));
   }
 
   protected etiquetaDia(fecha: Date): string {
@@ -209,6 +266,7 @@ export class MiRegistro {
   private cargarFilas(recursoId: string): void {
     this.proyectosService.listarProyectos({ page_size: 200 }).subscribe((respuestaProyectos) => {
       const codigoPorProyecto = new Map(respuestaProyectos.results.map((p) => [p.id, p.codigo]));
+      const nombrePorProyecto = new Map(respuestaProyectos.results.map((p) => [p.id, p.nombre]));
 
       this.asignacionesService.listar({ recurso: recursoId }).subscribe((respuestaAsig) => {
         this.tareasService.listarTareas({ responsable: recursoId, page_size: 200 }).subscribe({
@@ -219,9 +277,10 @@ export class MiRegistro {
                 clave: `proy-${asignacion.proyecto}`,
                 proyecto: asignacion.proyecto,
                 proyectoCodigo: codigoPorProyecto.get(asignacion.proyecto) ?? '',
+                proyectoNombre: nombrePorProyecto.get(asignacion.proyecto) ?? '',
                 tarea: null,
                 tareaCodigo: null,
-                nombre: '(sin tarea específica)',
+                nombre: 'Sin tarea específica',
               });
             }
             for (const tarea of respuestaTareas.results) {
@@ -229,12 +288,13 @@ export class MiRegistro {
                 clave: `tarea-${tarea.id}`,
                 proyecto: tarea.proyecto,
                 proyectoCodigo: tarea.proyecto_codigo,
+                proyectoNombre: nombrePorProyecto.get(tarea.proyecto) ?? '',
                 tarea: tarea.id,
                 tareaCodigo: tarea.codigo,
                 nombre: tarea.nombre,
               });
             }
-            this.filas.set(filas);
+            this.filas.set(ordenarFilas(filas));
             this.cargarRegistrosDeLaVentana();
           },
           error: () => {

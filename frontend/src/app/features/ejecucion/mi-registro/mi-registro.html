@@ -42,7 +42,19 @@
     </div>
   </div>
 
-  <p class="text-sm font-medium text-neutro-600">{{ rangoTexto() }}</p>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <p class="text-sm font-medium text-neutro-600">{{ rangoTexto() }}</p>
+    @if (filas().length > 0) {
+      <div class="w-full sm:max-w-xs">
+        <app-input
+          etiqueta="Buscar actividad o proyecto"
+          placeholder="Actividad, código o proyecto…"
+          [ngModel]="busqueda()"
+          (ngModelChange)="buscar($event)"
+        />
+      </div>
+    }
+  </div>
 
   @if (cargando()) {
     <p class="text-sm text-neutro-500">Cargando…</p>
@@ -55,7 +67,7 @@
       <table class="w-full text-left text-sm">
         <thead class="border-b border-primario-100 text-xs uppercase tracking-wide text-primario-800">
           <tr>
-            <th class="sticky left-0 bg-surface px-3 py-2 font-semibold">Proyecto / tarea</th>
+            <th class="sticky left-0 bg-surface px-3 py-2 font-semibold">Actividad / proyecto</th>
             @for (dia of dias(); track dia.getTime()) {
               <th class="px-2 py-2 text-center">{{ etiquetaDia(dia) }}</th>
             }
@@ -64,12 +76,20 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-neutro-100">
-          @for (fila of filas(); track fila.clave) {
+          @for (fila of filasPagina(); track fila.clave) {
             <tr>
               <td class="sticky left-0 bg-surface px-3 py-2">
-                <p class="font-medium text-neutro-800">{{ fila.proyectoCodigo }}</p>
+                <p class="font-medium text-neutro-900" [class.italic]="!fila.tarea" [class.text-neutro-600]="!fila.tarea">
+                  @if (fila.tareaCodigo) {
+                    <span class="mr-1 font-mono text-xs font-normal text-neutro-500">{{ fila.tareaCodigo }}</span>
+                  }
+                  {{ fila.nombre }}
+                </p>
                 <p class="text-xs text-neutro-500">
-                  {{ fila.tareaCodigo ? fila.tareaCodigo + ' — ' + fila.nombre : fila.nombre }}
+                  <span class="font-medium text-neutro-600">{{ fila.proyectoCodigo }}</span>
+                  @if (fila.proyectoNombre) {
+                    · {{ fila.proyectoNombre }}
+                  }
                 </p>
               </td>
               @for (dia of dias(); track dia.getTime()) {
@@ -114,11 +134,17 @@
                 </app-boton>
               </td>
             </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="dias().length + 3" class="px-3 py-6 text-center text-sm text-neutro-400">
+                Ninguna actividad coincide con «{{ busqueda() }}».
+              </td>
+            </tr>
           }
         </tbody>
         <tfoot>
           <tr class="border-t border-neutro-200 font-medium">
-            <td class="sticky left-0 bg-surface px-3 py-2">Total por día</td>
+            <td class="sticky left-0 bg-surface px-3 py-2">Total por día <span class="text-xs font-normal text-neutro-500">(todas las actividades)</span></td>
             @for (dia of dias(); track dia.getTime()) {
               <td class="px-2 py-2 text-center">{{ totalColumna(dia) }}</td>
             }
@@ -127,6 +153,20 @@
           </tr>
         </tfoot>
       </table>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-neutro-600">
+      <span>
+        {{ filasFiltradas().length }} actividad(es) · página {{ paginaEfectiva() }} de {{ totalPaginas() }}
+      </span>
+      <div class="flex gap-2">
+        <app-boton variante="secundario" tamano="sm" [disabled]="paginaEfectiva() <= 1" (clic)="irAPagina(paginaEfectiva() - 1)">
+          Anterior
+        </app-boton>
+        <app-boton variante="secundario" tamano="sm" [disabled]="paginaEfectiva() >= totalPaginas()" (clic)="irAPagina(paginaEfectiva() + 1)">
+          Siguiente
+        </app-boton>
+      </div>
     </div>
 
     <div class="flex justify-end gap-2">
